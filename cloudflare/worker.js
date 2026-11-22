@@ -175,6 +175,8 @@ export default {
             for (let i = 0; i < gone.length; i += 50) await env.DB.batch(gone.slice(i, i + 50).map(h => del.bind(h)));
             if (p.full) await env.DB.prepare('DELETE FROM status WHERE gen < ?').bind(p.gen).run();
           }
+          // 이 묶음은 gen 시각의 시트를 읽어 만든 것이라, 그보다 먼저 제출한 사람은 다시 여기서 답해도 된다
+          if (p.gen) await env.DB.prepare('UPDATE status SET stale = 0 WHERE stale > 0 AND stale < ?').bind(p.gen - 2000).run();
           if (p.assets) { await kvPut(env, 'assets', p.assets); delete mem.assets; }
           return reply({ ok: true });
         }
