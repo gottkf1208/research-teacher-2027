@@ -144,6 +144,7 @@ function doPost(e) {
     if (body.action === 'boardList') return json_(boardList_(body.data || {}));
     if (body.action === 'boardView') return json_(boardView_(body.data || {}));
     if (body.action === 'materials') return json_(materials_(body.data || {}));
+    if (body.action === 'status') return json_(lookupStatus_(body.data || {}));   // 읽기만 하므로 줄 서지 않는다
   } catch (err) {
     return json_({ ok: false, error: String(err.message || err) });
   }
@@ -153,7 +154,6 @@ function doPost(e) {
     switch (body.action) {
       case 'request': return json_(submitRequest_(body.data || {}));
       case 'info': return json_(submitInfo_(body.data || {}));
-      case 'status': return json_(lookupStatus_(body.data || {}));
       case 'boardWrite': return json_(boardWrite_(body.data || {}));
       case 'materialUpload': return json_(materialUpload_(body.data || {}));
       default: return json_({ ok: false, error: '알 수 없는 요청입니다.' });
@@ -178,7 +178,10 @@ function getContent_() {
   try { cache.put('content', JSON.stringify(out), 180); } catch (e) {}
   return out;
 }
-function bust_() { try { CacheService.getScriptCache().removeAll(['content', 'attendCtx', 'attendCtxAt', 'materials']); } catch (e) {} }
+function bust_() {
+  try { CacheService.getScriptCache().removeAll(['content', 'attendCtx', 'attendCtxAt', 'materials']); } catch (e) {}
+  try { PropertiesService.getScriptProperties().setProperty('CF_DIRTY', '1'); } catch (e) {}   // 다음 1분 점검 때 Cloudflare로 새 명단을 보낸다
+}
 function buildContent_() {
   var s = settings_();
   var notices = rows_('공지').filter(function (r) { return yes_(r['공개(Y)'], true); }).map(function (r) {
@@ -281,6 +284,7 @@ function validateInfo_(d, s) {
 
 // 내 현황 조회: 성명 + 휴대폰 전체번호가 일치해야 함
 function lookupStatus_(d) {
+  ONCE_ = {};
   var name = clean_(d.name).replace(/\s/g, '');
   var phone = normPhone_(d.phone);
   if (!name || !phone) return { ok: false, error: '성명과 휴대폰 번호를 정확히 입력해 주세요.' };
@@ -602,13 +606,17 @@ function sheet_(n) {
   if (!sh) throw new Error('"' + n + '" 시트가 없어요. 메뉴에서 "처음 설정"을 먼저 실행해 주세요.');
   return sh;
 }
+var ONCE_ = null;   // 내 현황 조회처럼 읽기만 하는 요청에서 같은 시트를 여러 번 읽지 않게 잠깐 담아 두는 곳
 function rows_(n) {
-  if (n === '출석' || n === '부하테스트') flushAttend_(true);   // 아직 시트로 못 옮긴 출석 줄을 먼저 옮기고 읽는다
+  if (ONCE_ && ONCE_[n]) return ONCE_[n];
+  if (n === '출석' || n === '부하테스트') { flushAttend_(true); try { cfPull_(); } catch (e) {} }   // 아직 시트로 못 옮긴 출석 줄을 먼저 옮기고 읽는다
   var v = sheet_(n).getDataRange().getValues();
   var h = v.shift() || [];
-  return v.filter(function (r) { return r.join('') !== ''; }).map(function (r) {
+  var out = v.filter(function (r) { return r.join('') !== ''; }).map(function (r) {
     var o = {}; h.forEach(function (k, i) { o[k] = r[i]; }); return o;
   });
+  if (ONCE_) ONCE_[n] = out;
+  return out;
 }
 function settings_() {
   var o = {};
@@ -1157,7 +1165,7 @@ function attendanceReport_(term, only) {
 function attendanceOf_(name, phone) {
   var a = findApplicant_(name, phone);
   if (!a) return null;
-  var rep = attendanceReport_(clean_(a['기수']), isTest_(a) ? a : null);
+  var rep = attendanceReport_(clean_(a['기수']), a);   // 본인 한 사람만 계산한다
   var me = rep.people.filter(function (x) { return x.name === name && x.phone === phone; })[0];
   if (!me) return null;
   return { term: rep.term, need: rep.need, total: me.total, judge: me.judge, days: rep.days.map(function (d) { var x = me.days[d.date]; return { date: d.date, dow: d.dow, hours: d.hours, in: x.in, out: x.out, got: x.hours, status: x.status }; }) };
@@ -1747,6 +1755,76 @@ function report_() {
   rows_('게시판').filter(function (r) { return r['게시판'] === '환불요청'; }).forEach(function (r) { var k = r['처리상태'] || '접수'; out.refunds[k] = (out.refunds[k] || 0) + 1; });
   terms.forEach(function (t) { var rep = attendanceReport_(t); out.by[t].days = rep.days.map(function (d) { var c = rep.counts[d.date] || {}; return { date: d.date, dow: d.dow, in: c.in || 0, out: c.out || 0 }; }); });
   return out;
+}
+
+// ───────────────────────── Cloudflare 앞단 ─────────────────────────
+// 연수생 화면의 안내·시간표·공지와 출석체크는 Cloudflare가 먼저 받는다(400명이 몰려도 줄 서지 않게).
+//  · 명단은 이름·번호 대신 암호화한 값만 보낸다(입금 확인된 사람만). 그 밖의 사람은 Cloudflare가 이쪽으로 그대로 넘긴다
+//  · Cloudflare가 받아 적은 출석 줄은 1분마다, 그리고 출석 시트를 읽기 직전에 가져와 '출석' 시트에 옮긴다
+//  · 주소와 열쇠는 스크립트 속성 CF_URL, CF_KEY에만 둔다
+function cfConf_() { var p = PropertiesService.getScriptProperties(); return { url: p.getProperty('CF_URL'), key: p.getProperty('CF_KEY') }; }
+function cfHash_(text, key) {
+  return Utilities.computeHmacSha256Signature(text, key, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('').slice(0, 32);
+}
+function cfCall_(c, path, payload) {
+  var r = UrlFetchApp.fetch(c.url + path, { method: 'post', contentType: 'application/json', headers: { 'X-Key': c.key }, payload: JSON.stringify(payload), muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('Cloudflare ' + r.getResponseCode());
+  return JSON.parse(r.getContentText());
+}
+function cfPush_() {
+  var c = cfConf_(); if (!c.url || !c.key) return { ok: false };
+  var ctx = attendCtx_(true), people = {};
+  Object.keys(ctx.people).forEach(function (k) {
+    var v = ctx.people[k];
+    if (v.indexOf('|w') < 0 && v.indexOf('|t') < 0 && v.indexOf('|p') > 0) people[cfHash_(k, c.key)] = v.split('|')[0];
+  });
+  return cfCall_(c, '/push', { ctx: { people: people, days: ctx.days, zoom: ctx.zoom, before: ctx.before, outBefore: ctx.outBefore, test: ctx.test }, stale: true });
+}
+function cfPull_() {
+  var c = cfConf_(); if (!c.url || !c.key) return 0;
+  var lock = LockService.getScriptLock(), had = lock.hasLock(), n = 0;
+  if (!had && !lock.tryLock(8000)) return 0;
+  try {
+    var p = PropertiesService.getScriptProperties(), who = null;
+    for (var round = 0; round < 5; round++) {
+      var rows = (cfCall_(c, '/pull', { after: Number(p.getProperty('CF_AFTER') || 0) }).rows) || [];
+      if (!rows.length) break;
+      if (!who) {
+        who = {};
+        sheet_('신청자').getDataRange().getValues().forEach(function (r, i, all) {
+          if (!i) return;
+          var h = all[0], name = clean_(r[h.indexOf('성명')]).replace(/\s/g, ''), ph = normPhone_(r[h.indexOf('연락처')]);
+          if (name && ph) who[cfHash_(name + '|' + ph, c.key)] = [name, ph];
+        });
+      }
+      var at = [], lt = [];
+      rows.forEach(function (r) {
+        if (r.term === '부하테스트') { lt.push([new Date(r.ts), r.memo, String(r.kind).replace('lt-', '')]); return; }
+        var w = who[r.h] || ['(확인 필요)', r.h];
+        at.push([new Date(r.ts), r.term, "'" + r.date, r.kind === 'in' ? '입실' : '퇴실', w[0], "'" + w[1], '', r.memo || '']);
+      });
+      [['출석', at], ['부하테스트', lt]].forEach(function (x) {
+        if (!x[1].length) return;
+        var sh = sheet_(x[0]); sh.getRange(sh.getLastRow() + 1, 1, x[1].length, x[1][0].length).setValues(x[1]);
+      });
+      SpreadsheetApp.flush();
+      p.setProperty('CF_AFTER', String(rows[rows.length - 1].id));
+      n += rows.length;
+      if (rows.length < 1000) break;
+    }
+  } finally { if (!had) lock.releaseLock(); }
+  return n;
+}
+// 1분마다: 출석 줄 가져오기. 명단은 바뀌었을 때와 5분마다 다시 보낸다
+function cfTick() {
+  try { cfPull_(); } catch (e) {}
+  var p = PropertiesService.getScriptProperties();
+  if (p.getProperty('CF_DIRTY') === '1' || new Date().getMinutes() % 5 === 0) { p.deleteProperty('CF_DIRTY'); try { cfPush_(); } catch (e) {} }
+}
+function cfInstall() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'cfTick') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('cfTick').timeBased().everyMinutes(1).create();
+  return cfPush_();
 }
 
 // 부하 테스트 결과 보기 / 지우기

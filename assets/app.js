@@ -3,6 +3,7 @@
   'use strict';
 
   var API = (window.SITE_CONFIG && window.SITE_CONFIG.API_URL || '').trim();
+  var API2 = (window.SITE_CONFIG && window.SITE_CONFIG.API_FALLBACK || '').trim();   // 앞단이 답하지 못할 때 쓰는 구글 서버 주소
   var DEMO = !API;
   var C = null; // 공개 콘텐츠 캐시
 
@@ -43,7 +44,8 @@
 
   // 몰릴 때를 대비: 시간 제한을 두고, 다시 보내도 안전한 요청만 간격을 벌려 자동으로 다시 보낸다
   var RETRY = { content: 3, attend: 5, status: 3, boardList: 3, boardView: 3, materials: 3 };
-  function once(action, data, ms) {
+  function once(action, data, ms, base) {
+    base = base || API;
     var ctl = window.AbortController ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctl) ctl.abort(); }, ms);
     var opt = action === 'content' ? {} : {
@@ -52,7 +54,7 @@
       body: JSON.stringify({ action: action, data: data })
     };
     if (ctl) opt.signal = ctl.signal;
-    return fetch(action === 'content' ? API + '?action=content' : API, opt).then(function (r) { return r.text(); }).then(function (t) {
+    return fetch(action === 'content' ? base + '?action=content' : base, opt).then(function (r) { return r.text(); }).then(function (t) {
       clearTimeout(timer);
       try { return JSON.parse(t); } catch (e) { throw new Error('busy'); } // 접속이 몰리면 JSON 대신 안내 페이지가 온다
     }, function (e) { clearTimeout(timer); throw e; });
@@ -62,8 +64,9 @@
     var max = RETRY[action] || 1, n = 0;
     function attempt() {
       n++;
-      return once(action, data, 25000).catch(function (e) {
-        if (n >= max) throw e;
+      // 첫 시도는 Cloudflare 앞단으로, 답이 없으면 다음 시도부터 구글 서버로 바로 보낸다
+      return once(action, data, 25000, n > 1 && API2 ? API2 : API).catch(function (e) {
+        if (n >= max && !(API2 && n === 1 && e instanceof TypeError)) throw e;   // 앞단에 아예 닿지 못했으면 글쓰기도 구글 서버로 한 번 더 보낸다
         var waitMs = Math.min(1200 * Math.pow(1.8, n - 1), 9000) * (0.6 + Math.random() * 0.8);
         if (onRetry) onRetry(n, max);
         return new Promise(function (ok) { setTimeout(ok, waitMs); }).then(attempt);
