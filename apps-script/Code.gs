@@ -284,13 +284,19 @@ function validateInfo_(d, s) {
 
 // 내 현황 조회: 성명 + 휴대폰 전체번호가 일치해야 함
 function lookupStatus_(d) {
-  ONCE_ = {};
+  ONCE_ = ONCE_ || {};
   var name = clean_(d.name).replace(/\s/g, '');
   var phone = normPhone_(d.phone);
   if (!name || !phone) return { ok: false, error: '성명과 휴대폰 번호를 정확히 입력해 주세요.' };
-  var a = findApplicant_(name, phone);
-  var info = rows_('이수정보').filter(function (r) { return clean_(r['성명']) === name && normPhone_(r['휴대폰']) === phone; })[0];
-  var reqs = rows_('셀프신청').filter(function (r) { return clean_(r['성명']) === name && normPhone_(r['휴대폰']) === phone; }).map(function (r) {
+  var a = null, idx = 0;
+  rows_('신청자').some(function (r, i) { if (clean_(r['성명']).replace(/\s/g, '') === name && normPhone_(r['연락처']) === phone) { a = r; idx = i + 1; return true; } });
+  var mine = function (r) { return clean_(r['성명']) === name && normPhone_(r['휴대폰']) === phone; };
+  return statusOut_(name, phone, a, idx, rows_('이수정보').filter(mine)[0], rows_('셀프신청').filter(mine),
+    rows_('게시판').filter(function (r) { return clean_(r['성명']).replace(/\s/g, '') === name && normPhone_(r['휴대폰']) === phone; }));
+}
+// 한 사람의 현황 묶음. 조회(lookupStatus_)와 Cloudflare로 보내는 묶음(cfStatusPush_)이 같은 함수를 쓴다
+function statusOut_(name, phone, a, idx, info, reqRows, postRows) {
+  var reqs = reqRows.map(function (r) {
     return { no: r['접수번호'], type: r['유형'], at: fmtDate_(r['접수시각']), state: r['처리상태'] || '접수', memo: r['처리메모'] && r['처리상태'] === '완료' ? r['처리메모'] : '' };
   });
   if (!a && !info && !reqs.length) return { ok: false, error: '일치하는 정보가 없어요. 신청할 때 쓴 이름과 휴대폰 번호인지 확인해 주세요.' };
@@ -300,13 +306,12 @@ function lookupStatus_(d) {
     applicant: a ? { term: a['기수'], state: a['상태'] || '신청', paid: !!a['입금일'] } : null,
     info: info ? { at: fmtDate_(info['제출시각']), term: info['기수'], sido: info['시도교육청'], school: info['학교명'], birthMasked: mask_(String(info['생년월일'])) } : null,
     requests: reqs,
-    posts: rows_('게시판').filter(function (r) { return clean_(r['성명']).replace(/\s/g, '') === name && normPhone_(r['휴대폰']) === phone; }).map(function (r) {
+    posts: postRows.map(function (r) {
       return { no: r['글번호'], board: r['게시판'], title: r['제목'], at: fmtDate_(r['작성시각']), state: r['처리상태'] || '접수', answered: !!clean_(r['답변']) };
     }),
-    attendance: a ? (attendanceOf_(name, phone) || null) : null
+    attendance: a ? (attendanceOf_(name, phone, a) || null) : null
   };
   if (a && a['입금일'] && a['상태'] !== '취소' && (a['상태'] || '신청') !== '대기') {
-    var idx = 0; rows_('신청자').some(function (r, i) { if (clean_(r['성명']).replace(/\s/g, '') === name && normPhone_(r['연락처']) === phone) { idx = i + 1; return true; } });
     var term = clean_(a['기수']), per = String(s['연수기간_' + term] || '');
     out.links = { zoom: s['줌링크_' + term] || '', kakao: s['오픈카톡_' + term] || '' };
     out.certificate = certData_(s, { no: idx, name: name, birth: a['생년월일'], term: term, period: per, amount: Number(a['입금액'] || s['연수비'] || 0) });
@@ -627,11 +632,12 @@ function freshAttend_() {
   try { cache.put('attFresh', '1', 20); } catch (e) {}
 }
 function settings_() {
-  if (ONCE_) { try { var hit = CacheService.getScriptCache().get('settings'); if (hit) return JSON.parse(hit); } catch (e) {} }   // 내 현황 조회는 10분까지 담아 둔 설정을 쓴다
+  if (ONCE_ && ONCE_.__s) return ONCE_.__s;
+  if (ONCE_) { try { var hit = CacheService.getScriptCache().get('settings'); if (hit) return (ONCE_.__s = JSON.parse(hit)); } catch (e) {} }   // 내 현황 조회는 10분까지 담아 둔 설정을 쓴다
   var o = {};
   // 날짜 칸은 글자로 바꿔 둔다 (Date 값은 운영자 페이지로 넘어가지 못해 화면이 멈춘다)
   rows_('설정').forEach(function (r) { var v = r['값']; if (v instanceof Date) v = Utilities.formatDate(v, 'Asia/Seoul', 'yyyy-MM-dd'); o[String(r['항목']).trim()] = v; });
-  if (ONCE_) { try { CacheService.getScriptCache().put('settings', JSON.stringify(o), 600); } catch (e) {} }
+  if (ONCE_) { ONCE_.__s = o; try { CacheService.getScriptCache().put('settings', JSON.stringify(o), 600); } catch (e) {} }
   return o;
 }
 function freshSheet_(name) {
@@ -1121,23 +1127,27 @@ function testAttend_(name, phone, term, kind, ctx) {
 function attendanceReport_(term, only) {
   var s = settings_();
   var need = Number(s['이수인정시간'] || 12), grace = Number(s['지각허용(분)'] || 10), outGrace = Math.max(grace, Number(s['퇴실가능(분)'] || 20));
-  var days = ONCE_ ? (attendCtx_().days[term] || termDays_(term)) : termDays_(term);
+  var days = ONCE_ ? ((ONCE_.__ctx || (ONCE_.__ctx = attendCtx_())).days[term] || termDays_(term)) : termDays_(term);
   var now = nowKst_();
-  var dups = dupNames_();
-  var rec = {};
-  rows_('출석').forEach(function (r) {
-    if (clean_(r['기수']) !== term || clean_(r['비고']) === '테스트') return;
-    var k = personKey_(r['성명'], r['휴대폰']) + '|' + fmtDate_(r['날짜']);
-    var x = rec[k] || (rec[k] = { in: null, out: null, adj: null, memo: '' });
-    var t = r['기록시각'] instanceof Date ? hm_(Utilities.formatDate(r['기록시각'], 'Asia/Seoul', 'HH:mm')) : null;
-    if (r['구분'] === '입실' && t !== null && (x.in === null || t < x.in)) x.in = t;
-    if (r['구분'] === '퇴실' && t !== null && (x.out === null || t > x.out)) x.out = t;
-    if (r['구분'] === '조정') { x.adj = clean_(r['인정시간']) === '' ? null : Number(r['인정시간']); x.memo = clean_(r['비고']); }
-  });
+  var dups = (ONCE_ && ONCE_.__dups) || dupNames_();
+  if (ONCE_) ONCE_.__dups = dups;
+  var memo = ONCE_ && ONCE_['__rec|' + term];   // 여러 사람을 이어서 계산할 때 출석 시트를 한 번만 훑는다
+  var rec = memo ? memo.rec : {}, flog = memo ? memo.flog : {};
+  if (!memo) {
+    rows_('출석').forEach(function (r) {
+      if (clean_(r['기수']) !== term || clean_(r['비고']) === '테스트') return;
+      var k = personKey_(r['성명'], r['휴대폰']) + '|' + fmtDate_(r['날짜']);
+      var x = rec[k] || (rec[k] = { in: null, out: null, adj: null, memo: '' });
+      var t = r['기록시각'] instanceof Date ? hm_(Utilities.formatDate(r['기록시각'], 'Asia/Seoul', 'HH:mm')) : null;
+      if (r['구분'] === '입실' && t !== null && (x.in === null || t < x.in)) x.in = t;
+      if (r['구분'] === '퇴실' && t !== null && (x.out === null || t > x.out)) x.out = t;
+      if (r['구분'] === '조정') { x.adj = clean_(r['인정시간']) === '' ? null : Number(r['인정시간']); x.memo = clean_(r['비고']); }
+    });
+    rows_('판정기록').forEach(function (r) { if (clean_(r['기수']) === term) flog[personKey_(r['성명'], r['휴대폰'])] = { memo: clean_(r['사유']), at: cellOut_(r['기록시각']) }; });
+    if (ONCE_) ONCE_['__rec|' + term] = { rec: rec, flog: flog };
+  }
   var counts = {};
   days.forEach(function (d) { counts[d.date] = { in: 0, out: 0, noIn: 0, noOut: 0 }; });
-  var flog = {};
-  rows_('판정기록').forEach(function (r) { if (clean_(r['기수']) === term) flog[personKey_(r['성명'], r['휴대폰'])] = { memo: clean_(r['사유']), at: cellOut_(r['기록시각']) }; });
   var people = (only ? [only] : apps_()).filter(function (r) { return clean_(r['기수']) === term && (r['상태'] || '신청') === '신청'; }).map(function (r) {
     var name = clean_(r['성명']).replace(/\s/g, ''), phone = normPhone_(r['연락처']), tst = !!only && isTest_(r);
     var total = 0, pending = 0, checks = 0, out = {};
@@ -1172,8 +1182,8 @@ function attendanceReport_(term, only) {
   return { ok: true, term: term, need: need, grace: grace, today: now.date, days: days, counts: counts, people: people };
 }
 
-function attendanceOf_(name, phone) {
-  var a = findApplicant_(name, phone);
+function attendanceOf_(name, phone, a) {
+  a = a || findApplicant_(name, phone);
   if (!a) return null;
   var rep = attendanceReport_(clean_(a['기수']), a);   // 본인 한 사람만 계산한다
   var me = rep.people.filter(function (x) { return x.name === name && x.phone === phone; })[0];
@@ -1825,11 +1835,62 @@ function cfPull_() {
   } finally { if (!had) lock.releaseLock(); }
   return n;
 }
-// 1분마다: 출석 줄 가져오기. 명단은 바뀌었을 때와 5분마다 다시 보낸다
+// 내 현황 묶음을 사람마다 따로 잠가서(그 사람의 이름+번호로만 풀림) Cloudflare로 보낸다. 바뀐 사람 것만 보낸다
+function cfSeal_(plain, key, gen, secret) {
+  var A = Utilities.MacAlgorithm.HMAC_SHA_512;
+  var k = Utilities.computeHmacSignature(A, Utilities.newBlob('enc|' + key).getBytes(), Utilities.newBlob(secret).getBytes());
+  var data = Utilities.newBlob(plain).getBytes(), out = [];
+  for (var i = 0, b = 0; i < data.length; i += 64, b++) {
+    var ks = Utilities.computeHmacSignature(A, Utilities.newBlob(gen + '|' + b).getBytes(), k);
+    for (var j = 0; j < 64 && i + j < data.length; j++) out.push(data[i + j] ^ ks[j]);
+  }
+  return Utilities.base64Encode(out);
+}
+function cfStatusPush_() {
+  var c = cfConf_(); if (!c.url || !c.key) return { ok: false };
+  try { cfPull_(); } catch (e) {}
+  var gen = Date.now(), cache = CacheService.getScriptCache(), seen = null;
+  try { seen = JSON.parse(cache.get('cfSeen') || 'null'); } catch (e) {}
+  var full = !seen; seen = seen || {};
+  ONCE_ = {};
+  var by = function (n, col, strip) {
+    var m = {};
+    rows_(n).forEach(function (r) { var nm = clean_(r['성명']); if (strip) nm = nm.replace(/\s/g, ''); var k = nm + '|' + normPhone_(r[col]); (m[k] = m[k] || []).push(r); });
+    return m;
+  };
+  var info = by('이수정보', '휴대폰'), reqs = by('셀프신청', '휴대폰'), posts = by('게시판', '휴대폰', true);
+  var out = {}, now = {}, sent = 0, s = settings_();
+  var md5 = function (t) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, t, Utilities.Charset.UTF_8)).slice(0, 12); };
+  rows_('신청자').forEach(function (r, i) {
+    var name = clean_(r['성명']).replace(/\s/g, ''), phone = normPhone_(r['연락처']);
+    if (!name || !phone) return;
+    var key = name + '|' + phone, h = cfHash_(key, c.key);
+    if (now[h]) return;   // 같은 사람이 두 줄이면 조회와 똑같이 첫 줄만 쓴다
+    var st = statusOut_(name, phone, r, i + 1, (info[key] || [])[0], reqs[key] || [], posts[key] || []);
+    if (st.certificate) { st.certificate.seal = ''; st.certificate.logo = ''; }   // 도장·로고는 한 번만 따로 보낸다
+    var plain = JSON.stringify(st);
+    now[h] = md5(plain);
+    if (seen[h] !== now[h]) { out[h] = cfSeal_(plain, key, gen, c.key); sent++; }
+  });
+  ONCE_ = null;
+  var body = { gen: gen, full: full, status: out, gone: Object.keys(seen).filter(function (h) { return h !== '__assets' && !now[h]; }) };
+  var assets = JSON.stringify({ seal: s['증명서_도장'] || '', logo: s['증명서_로고'] || '' });
+  now.__assets = md5(assets);
+  if (seen.__assets !== now.__assets) body.assets = assets;
+  var res = cfCall_(c, '/push', body);
+  try { cache.put('cfSeen', JSON.stringify(now), 21600); } catch (e) {}
+  res.sent = sent; res.people = Object.keys(now).length - 1;
+  return res;
+}
+// 1분마다: 출석 줄 가져오기. 명단과 내 현황 묶음은 바뀌었을 때와 5분마다 다시 보낸다
 function cfTick() {
   try { cfPull_(); } catch (e) {}
   var p = PropertiesService.getScriptProperties();
-  if (p.getProperty('CF_DIRTY') === '1' || new Date().getMinutes() % 5 === 0) { p.deleteProperty('CF_DIRTY'); try { cfPush_(); } catch (e) {} }
+  if (p.getProperty('CF_DIRTY') === '1' || new Date().getMinutes() % 5 === 0) {
+    p.deleteProperty('CF_DIRTY');
+    try { cfPush_(); } catch (e) {}
+    try { cfStatusPush_(); } catch (e) {}
+  }
 }
 function cfInstall() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'cfTick') ScriptApp.deleteTrigger(t); });
