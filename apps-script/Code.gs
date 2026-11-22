@@ -179,7 +179,7 @@ function getContent_() {
   return out;
 }
 function bust_() {
-  try { CacheService.getScriptCache().removeAll(['content', 'attendCtx', 'attendCtxAt', 'materials']); } catch (e) {}
+  try { CacheService.getScriptCache().removeAll(['content', 'attendCtx', 'attendCtxAt', 'materials', 'settings']); } catch (e) {}
   try { PropertiesService.getScriptProperties().setProperty('CF_DIRTY', '1'); } catch (e) {}   // 다음 1분 점검 때 Cloudflare로 새 명단을 보낸다
 }
 function buildContent_() {
@@ -609,7 +609,7 @@ function sheet_(n) {
 var ONCE_ = null;   // 내 현황 조회처럼 읽기만 하는 요청에서 같은 시트를 여러 번 읽지 않게 잠깐 담아 두는 곳
 function rows_(n) {
   if (ONCE_ && ONCE_[n]) return ONCE_[n];
-  if (n === '출석' || n === '부하테스트') { flushAttend_(true); try { cfPull_(); } catch (e) {} }   // 아직 시트로 못 옮긴 출석 줄을 먼저 옮기고 읽는다
+  if (n === '출석' || n === '부하테스트') freshAttend_();   // 아직 시트로 못 옮긴 출석 줄을 먼저 옮기고 읽는다
   var v = sheet_(n).getDataRange().getValues();
   var h = v.shift() || [];
   var out = v.filter(function (r) { return r.join('') !== ''; }).map(function (r) {
@@ -618,10 +618,20 @@ function rows_(n) {
   if (ONCE_) ONCE_[n] = out;
   return out;
 }
+// 출석 줄 옮기기. 내 현황 조회가 몰릴 때는 20초에 한 번만 옮긴다(운영자 화면은 늘 바로 옮긴다)
+function freshAttend_() {
+  var cache = CacheService.getScriptCache();
+  if (ONCE_ && cache.get('attFresh')) return;
+  flushAttend_(true);
+  try { cfPull_(); } catch (e) {}
+  try { cache.put('attFresh', '1', 20); } catch (e) {}
+}
 function settings_() {
+  if (ONCE_) { try { var hit = CacheService.getScriptCache().get('settings'); if (hit) return JSON.parse(hit); } catch (e) {} }   // 내 현황 조회는 10분까지 담아 둔 설정을 쓴다
   var o = {};
   // 날짜 칸은 글자로 바꿔 둔다 (Date 값은 운영자 페이지로 넘어가지 못해 화면이 멈춘다)
   rows_('설정').forEach(function (r) { var v = r['값']; if (v instanceof Date) v = Utilities.formatDate(v, 'Asia/Seoul', 'yyyy-MM-dd'); o[String(r['항목']).trim()] = v; });
+  if (ONCE_) { try { CacheService.getScriptCache().put('settings', JSON.stringify(o), 600); } catch (e) {} }
   return o;
 }
 function freshSheet_(name) {
@@ -1111,7 +1121,7 @@ function testAttend_(name, phone, term, kind, ctx) {
 function attendanceReport_(term, only) {
   var s = settings_();
   var need = Number(s['이수인정시간'] || 12), grace = Number(s['지각허용(분)'] || 10), outGrace = Math.max(grace, Number(s['퇴실가능(분)'] || 20));
-  var days = termDays_(term);
+  var days = ONCE_ ? (attendCtx_().days[term] || termDays_(term)) : termDays_(term);
   var now = nowKst_();
   var dups = dupNames_();
   var rec = {};
