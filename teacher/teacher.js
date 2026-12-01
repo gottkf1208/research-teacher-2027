@@ -356,10 +356,15 @@
       h += '</div>';
     });
     h += '</div></section>';
-    var sh = H.shared || [];
-    h += '<section class="sec"><h2><i>⇄</i>다른 강사님 자료</h2><p class="lead">15시간이 하나의 교육과정으로 이어지도록, 앞뒤 강의의 초안과 강의안을 서로 확인해 주세요.</p>' +
-      (sh.length ? STAGES.map(function (s) { var l = sh.filter(function (m) { return m.stage === s.k; }); return l.length ? '<h3 class="sub">' + s.t + '</h3><ul class="mlist">' + l.map(function (m) { return matItem(m, false); }).join('') + '</ul>' : ''; }).join('') : '<p class="empty">아직 올라온 자료가 없어요.</p>') + '</section>';
+    var sh = H.shared || [], whos = [];
+    sh.forEach(function (m) { if (whos.indexOf(m.who) < 0) whos.push(m.who); });
+    if (whos.indexOf(MAT.who) < 0) MAT.who = null;
+    var ws = sh.filter(function (m) { return m.who === MAT.who; });
+    h += '<section class="sec"><h2><i>⇄</i>다른 강사님 자료</h2><p class="lead">15시간이 하나의 교육과정으로 이어지도록, 앞뒤 강의의 초안과 강의안을 서로 확인해 주세요. 강사님 이름을 누르면 올리신 자료가 보여요.</p>' +
+      (sh.length ? '<div class="whos">' + whos.map(function (w) { return '<button type="button" class="' + (w === MAT.who ? 'on' : '') + '" data-w="' + esc(w) + '">' + esc(sir(w)) + '<em>' + sh.filter(function (m) { return m.who === w; }).length + '</em></button>'; }).join('') + '</div>' +
+        STAGES.map(function (s) { var l = ws.filter(function (m) { return m.stage === s.k; }); return l.length ? '<h3 class="sub">' + s.t + '</h3><ul class="mlist">' + l.map(function (m) { return matItem(m, false); }).join('') + '</ul>' : ''; }).join('') : '<p class="empty">아직 올라온 자료가 없어요.</p>') + '</section>';
     $('#view').innerHTML = h;
+    $$('.whos button').forEach(function (b) { b.onclick = function () { MAT.who = MAT.who === b.dataset.w ? null : b.dataset.w; drawMat(); }; });
     $$('.stage').forEach(function (el) {
       var k = el.dataset.k, add = $('.add', el), f = $('.mform', el);
       if (add) add.onclick = function () { MAT.open = k; MAT.mode = k === '참고자료' ? 'link' : 'file'; drawMat(); };
@@ -494,7 +499,7 @@
       notices: [{ id: 2, date: '2026-12-01', cat: '안내', title: '강사 페이지에서 해 주실 일 3가지', body: '① 일정 조율: 내 강의 시간이 가능한지 알려 주세요.\n② 내 정보: 위촉 공문과 강사비 지급에 필요한 정보를 넣어 주세요.\n③ 강의자료: 강의 초안 → 강의안 → 참고자료 순서로 올려 주세요.', pin: true },
         { id: 3, date: '2026-12-01', cat: '강의 준비', title: '강의 구성에서 꼭 지켜 주실 것', body: '· 강의마다 5~10분은 연수생과 주고받는 시간을 넣어 주세요.\n· 앞뒤 강의와 이어지는 말을 넣어 주세요.', pin: false },
         { id: 4, date: '2026-12-01', cat: '참고자료', title: '2026 킥오프 회의록 (이름 가림)', body: '1. 회의 개요\n* 일시: 2026년 1월 6일(화) 17:13\n* 참석자: 박○○ 교수님, 김○○, 박○○ …', pin: false }],
-      mats: [], shared: [{ id: 1, at: '2026-12-20 21:10', who: '이대형', stage: '초안', lec: '디지털교육연구대회의 실제', title: '디지털교육연구대회의 실제 초안', kind: '파일', link: 'https://example.com', desc: '', open: false, pages: 9 }] };
+      mats: [], shared: [{ id: 1, at: '2026-12-20 21:10', who: '이대형', stage: '초안', lec: '디지털교육연구대회의 실제', title: '디지털교육연구대회의 실제 초안', kind: '파일', link: 'https://example.com', desc: '', open: false, pages: 9 }, { id: 2, at: '2026-12-22 09:30', who: '이대형', stage: '강의안', lec: '디지털교육연구대회의 실제', title: '디지털교육연구대회의 실제 강의안', kind: '파일', link: 'https://example.com', desc: '', open: true }, { id: 3, at: '2026-12-21 18:00', who: '방정은', stage: '초안', lec: '인성교육 실천사례연구대회의 실제', title: '인성교육 강의 초안', kind: '파일', link: 'https://example.com', desc: '', open: false, pages: 7 }] };
     var h = DEMO_HUB, at = '2026-12-22 20:15';
     if (action === 'teacherFileStart') return Promise.resolve({ ok: true, up: 'demo', chunk: 262144 });
     if (action === 'teacherFileChunk' && d._meta && d._meta.kind === 'photo') h.info.photo = true;
