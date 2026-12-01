@@ -415,7 +415,7 @@ var RC = {}, RWAIT = {}, RGEN = 0, TOUCHED = false, DASH_USED = false, KEEP_MS =
 function saveDash(v) {
   try {
     var keep = { _old: true, dups: {}, settings: {} };
-    ['email', 'terms', 'byTerm', 'pending', 'issues', 'total', 'ssUrl', 'site', 'board', 'materialsPending', 'outbox', 'ops'].forEach(function (k) { keep[k] = v[k]; });
+    ['email', 'terms', 'byTerm', 'pending', 'issues', 'total', 'ssUrl', 'site', 'board', 'materialsPending', 'outbox', 'kakao', 'ops'].forEach(function (k) { keep[k] = v[k]; });
     Object.keys(v.settings || {}).forEach(function (k) { if (k.indexOf('연수기간_') === 0) keep.settings[k] = v.settings[k]; });
     localStorage.setItem(DASH_KEY, JSON.stringify({ at: Date.now(), s: JSON.stringify(keep) }));
   } catch (e) {}
@@ -507,17 +507,19 @@ function go(tab) {
   window.scrollTo(0, 0);
 }
 
+function refreshBoot() { return run('boot').then(setBoot); }
 function setBoot(b) {
-  BOOT = b;
-  $('#who').textContent = b.email;
-  $('#ssLink').href = b.ssUrl; $('#siteLink').href = b.site || '#';
-  DUPS = b.dups || {};
-  var bp = (b.board || {});
-  CNT.reqs = b.pending; CNT.check = b.issues; CNT.outbox = b.outbox || 0; CNT.mats = b.materialsPending || 0; CNT.board = (bp.qna || 0) + (bp.refund || 0);
-  drawNav();
+  (function () {
+    BOOT = b;
+    $('#who').textContent = b.email;
+    $('#ssLink').href = b.ssUrl; $('#siteLink').href = b.site || '#';
+    DUPS = b.dups || {};
+    var bp = (b.board || {});
+    CNT.reqs = b.pending; CNT.check = b.issues; CNT.outbox = b.outbox || 0; CNT.mats = b.materialsPending || 0; CNT.board = (bp.qna || 0) + (bp.refund || 0);
+    drawNav();
+  })();
   return b;
 }
-function refreshBoot() { return run('boot').then(setBoot); }
 
 // ───── 공통 표 편집 ─────
 var SECRET = ['주민등록번호', '계좌번호'];
