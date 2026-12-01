@@ -65,7 +65,8 @@
       var it = (my.items || {})[l.id];
       items[l.id] = it ? { ok: it.ok !== false, wishes: (it.wishes || []).slice() } : { ok: null, wishes: [] };
     });
-    UI = { items: items, avail: {}, reason: my.reason || '', note: my.note || '', dirty: false };
+    UI = { items: items, avail: {}, reason: my.reason || '', note: my.note || '', assist: {}, dirty: false };
+    (my.assist || []).forEach(function (k) { UI.assist[k] = true; });
     Object.keys(D.days).forEach(function (t) { D.days[t].forEach(function (x, i) { UI.avail[t + ':' + i] = (my.avail || {})[t + ':' + i] || '00000'; }); });
     TERM = TERM || Object.keys(D.days)[0];
     $('#who').textContent = sir(D.me); $('#logout').hidden = false;
@@ -109,11 +110,11 @@
       (!fin && D.due ? '<span class="pill">응답 기한 ' + esc(D.due) + '</span>' : '') + '</div></div></section>' +
       (D.notice ? '<div class="notice">' + esc(D.notice) + '</div>' : '');
     if (fin) h += finalSec();
-    else h += asksSec() + '<section class="sec" id="s1"></section><section class="sec" id="s2"></section><section class="sec" id="s3" hidden></section><section class="sec" id="s4"></section>';
+    else h += asksSec() + '<section class="sec" id="s1"></section><section class="sec" id="s2"></section><section class="sec" id="s3" hidden></section><section class="sec" id="s4"></section><section class="sec" id="sa"></section>';
     h += '<section class="sec" id="s5"></section>';
     $('#app').innerHTML = h;
     drawTabs();
-    if (!fin) { drawLecs(); drawAvail(); drawWish(); drawReason(); drawBar(); bindAsks(); }
+    if (!fin) { drawLecs(); drawAvail(); drawWish(); drawReason(); drawAssist(); drawBar(); bindAsks(); }
     else { var b = $('.bar'); if (b) b.remove(); }
     drawAll();
   }
@@ -235,6 +236,17 @@
     $('#nt').oninput = function () { UI.note = this.value; UI.dirty = true; drawBar(); };
   }
 
+  // 보조강사 참여 희망 (날짜별)
+  function drawAssist() {
+    $('#sa').innerHTML = '<h2><i>＋</i>보조강사 참여 희망</h2><p class="lead">보조강사는 다른 강사님 강의 시간에 Zoom 채팅을 살피고 출석·퇴실 체크 안내를 도와주시는 역할이에요. 운영 책임자가 3일 내내 상주하니 꼭 맡으셔야 하는 건 아니에요. 함께해 주실 수 있는 날이 있으면 눌러 주세요.</p>' +
+      Object.keys(D.days).map(function (t) {
+        return '<div class="as-row"><span class="term">' + esc(t) + '</span><div class="whos">' + D.days[t].map(function (x, i) {
+          return '<button type="button" class="' + (UI.assist[t + ':' + i] ? 'on' : '') + '" data-k="' + esc(t + ':' + i) + '">' + (i + 1) + '일차 ' + esc(md(x.date)) + '(' + esc(x.dow) + ')</button>';
+        }).join('') + '</div></div>';
+      }).join('') + '<p class="hint">' + (Object.keys(UI.assist).some(function (k) { return UI.assist[k]; }) ? '고른 날에 보조강사로 함께하기를 희망한다고 전해져요. 배정은 운영팀이 정해서 알려 드려요.' : '고르지 않으면 "희망하지 않음"으로 전해져요.') + '</p>';
+    $$('#sa .whos button').forEach(function (b) { b.onclick = function () { var k = b.dataset.k; UI.assist[k] = !UI.assist[k]; UI.dirty = true; drawAssist(); drawBar(); }; });
+  }
+
   function pending() {
     var todo = Object.keys(UI.items).filter(function (id) { return UI.items[id].ok === null; }).length;
     var need = myLecs().some(function (l) { return UI.items[l.id].ok === false; });
@@ -251,7 +263,7 @@
       if (q.noReason) { toast('조정이 필요한 이유를 적어 주세요.'); $('#rs').focus(); return; }
       b.disabled = true;
       var items = {}; Object.keys(UI.items).forEach(function (id) { items[id] = { ok: UI.items[id].ok, wishes: UI.items[id].wishes }; });
-      api('teacherSave', { key: load().key, items: items, avail: UI.avail, reason: UI.reason.trim(), note: UI.note.trim() }).then(function (r) {
+      api('teacherSave', { key: load().key, items: items, avail: UI.avail, reason: UI.reason.trim(), note: UI.note.trim(), assist: Object.keys(UI.assist).filter(function (k) { return UI.assist[k]; }) }).then(function (r) {
         if (!r.ok) { b.disabled = false; return toast(r.error || '제출하지 못했어요.', 4500); }
         boot(r); toast('제출했어요. 고맙습니다 : ) 확정되면 이 화면에서 바로 볼 수 있어요.', 4500); window.scrollTo({ top: 0, behavior: 'smooth' });
       }).catch(function () { b.disabled = false; toast('지금 연결이 원활하지 않아요. 잠시 뒤 다시 눌러 주세요.', 4500); });
@@ -533,7 +545,7 @@
           '방정은': { at: '2026-12-02 10:02', items: { '1기-6': { ok: true }, '2기-6': { ok: true }, '1기-8': { ok: true }, '2기-8': { ok: true } }, avail: { '2기:0': '11111' }, replies: {} } } };
     }
     var db = DEMO_DB;
-    if (action === 'teacherSave') db.resp[db.me] = { at: '방금', items: d.items, avail: d.avail, reason: d.reason, note: d.note, replies: (db.resp[db.me] || {}).replies || {} };
+    if (action === 'teacherSave') db.resp[db.me] = { at: '방금', items: d.items, avail: d.avail, reason: d.reason, note: d.note, assist: d.assist || [], replies: (db.resp[db.me] || {}).replies || {} };
     if (action === 'teacherReply') { var r = db.resp[db.me] = db.resp[db.me] || { at: '', items: {}, avail: {}, replies: {} }; r.replies[d.from + '|' + d.lec + '|' + d.n] = { ok: d.ok, memo: d.memo, at: '방금' }; }
     var names = {}; db.lecs.forEach(function (l) { if (l.name) names[l.name] = 1; });
     var mineOf = function (n) { return db.lecs.filter(function (l) { return l.name === n; }).map(function (l) { return l.id; }); };
