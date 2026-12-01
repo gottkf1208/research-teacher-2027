@@ -99,6 +99,14 @@
   [
    "      case 'assignSave': return assignSave_(p);\n",
    "      case 'assignSave': return assignSave_(p);\n      case 'schedHtml': case 'schedGet': case 'schedDraft': case 'schedConfirm': case 'schedReopen': case 'schedMeta': case 'schedMemo': case 'schedCode': case 'schedClear': case 'schedRebase':\n        return schedApi_(action, p);   // 강사 일정 조율 (Sched.gs)\n"
+  ],
+  [
+   "  부하테스트: ['기록시각', '번호', '구분']\n};",
+   "  부하테스트: ['기록시각', '번호', '구분'],\n  // 강사 페이지 (Teacher.gs)\n  강사공지: ['등록일', '분류', '제목', '내용', '고정(Y)', '공개(Y)'],\n  강사자료: ['등록시각', '성명', '단계', '강의', '제목', '종류', '링크', '설명', '연수생공개', '파일ID', '쪽수']\n};"
+  ],
+  [
+   "'현금영수증', '일정표'];",
+   "'현금영수증', '일정표', '강사공지', '강사자료'];"
   ]
  ],
  "admin": [
@@ -113,8 +121,18 @@
   [
    "refreshBoot().then(function () { go('dash'); });",
    "// ══════════ 강사 일정 조율 (화면은 Sched.html, 서버는 Sched.gs) ══════════\nfunction renderCoord() {\n  if (window.SchedAdmin) return window.SchedAdmin.mount($('#main'));\n  var gas = typeof google !== 'undefined' && google.script;\n  (gas ? run('schedHtml') : Promise.all([fetch('Sched.html').then(function (r) { return r.text(); }), fetch('../assets/sched-core.js').then(function (r) { return r.text(); })]).then(function (x) { return { html: x[0], core: x[1].slice(x[1].indexOf('function schedCore_()'), x[1].indexOf(\"if (typeof window\")) }; })).then(function (r) {\n    var box = document.createElement('div'); box.innerHTML = r.html;\n    $$('style', box).forEach(function (st) { document.head.appendChild(st); });\n    var el = document.createElement('script');\n    el.textContent = 'var SC = (' + r.core + ')();\\n' + $$('script', box).map(function (x) { return x.textContent; }).join('\\n');\n    document.body.appendChild(el);\n    window.SchedAdmin.mount($('#main'));\n  });\n}\nTABS.coord = renderCoord;\nGROUPS[0].tabs.splice(3, 0, ['coord', '강사 일정 조율']);\n\nrefreshBoot().then(function () { go('dash'); });"
+  ],
+  [
+   "['성명', '소속', '직위', '전화', '이메일', '주민등록번호', '은행', '계좌번호']); },",
+   "['성명', '소속', '직위', '전화', '이메일', '참여·주차', '주민등록번호', '은행', '계좌번호', '제출시각']); },\n  tnotice: function () { renderTable('강사공지', '강사 공지', '강사 페이지(사이트 /teacher/)의 강사 공지 탭에 보여요. 공개(Y)를 N으로 두면 숨겨지고, 고정(Y)은 맨 위에 올라가요. Zoom 주소나 강의실 안내처럼 강사님만 봐야 하는 내용을 여기에 적어요.', ['등록일', '분류', '제목', '고정(Y)', '공개(Y)']); },\n  tmats: function () { renderTable('강사자료', '강사 자료 (초안 · 강의안 · 참고자료)', '강사님이 강사 페이지에서 올린 자료예요. 강사님이 공개를 허락한 강의안·참고자료는 소통 > 연수자료에도 대기(N)로 들어가 있어요.', ['등록시각', '성명', '단계', '강의', '제목', '종류', '쪽수', '연수생공개']); },"
+  ],
+  [
+   "['faq', 'FAQ'], ['mats', '연수자료']] },",
+   "['faq', 'FAQ'], ['mats', '연수자료'], ['tnotice', '강사 공지'], ['tmats', '강사 자료']] },"
   ]
  ],
  "codeDone": "teacherApi_(body.action",
- "adminDone": "function renderCoord()"
+ "adminDone": "function renderCoord()",
+ "codeDone2": "강사자료: ['등록시각'",
+ "adminDone2": "tnotice: function"
 }
