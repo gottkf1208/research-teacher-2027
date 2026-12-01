@@ -276,7 +276,13 @@
       '<div><b>STEP 1</b><strong>연수원 신청·입금</strong>교육연수원 홈페이지에서 신청(1기 12.7.~12.18. / 2기 12.21.~12.31.), 확정 문자를 받은 뒤 마감일(1기 12.23. / 2기 1.5.)까지 입금</div>' +
       '<div><b>STEP 2</b><strong>이수정보 입력</strong>이 사이트에서 마감 전까지 입력</div>' +
       '<div><b>STEP 3</b><strong>연수 참여·이수</strong>Zoom 출석 80% 이상 → 이수증·나이스 등재(연수원)</div>' +
-      '</div><div class="box" style="margin-bottom:16px;border-left:4px solid var(--danger)"><b style="color:var(--danger)">2027년에는 기수 변경을 받지 않습니다.</b><br><span class="note">신청한 기수 그대로 참여해 주세요. 다른 기수 날짜로 대신 듣는 것도 안 돼요. 참여가 어려우면 연수 시작 전날까지 Q&A·환불 > 환불 요청으로 취소해 주세요.</span></div><div class="box note">신청 접수, 이수증 발급, 나이스 등재는 교육연수원에서 처리해요. 현금영수증 번호와 이수정보는 이 사이트의 셀프 서비스에서, 취소와 환불은 환불 요청 게시판에서 접수해 주세요. 소속 학교 수강 협조 공문은 발급하지 않아요.</div></div>';
+      '</div><h3 class="sec">꼭 확인해 주세요</h3><table class="info-table">' +
+      row('기수 변경', '2027년에는 기수 변경을 받지 않습니다. 신청한 기수 그대로 참여해 주세요. 다른 기수 날짜로 대신 듣는 것도 안 돼요.') +
+      row('취소·환불', '참여가 어려우면 연수 시작 전날까지 Q&A·환불 > 환불 요청으로 취소해 주세요.') +
+      row('연수원 처리', '신청 접수, 이수증 발급, 나이스 등재는 교육연수원에서 처리해요.') +
+      row('이 사이트', '현금영수증 번호와 이수정보는 셀프 서비스에서 입력해요.') +
+      row('협조 공문', '소속 학교 수강 협조 공문은 발급하지 않아요.') +
+      '</table></div>';
   }
   function infoDue() {
     if (C.deadlines.info) return C.deadlines.info;
@@ -389,7 +395,7 @@
     var termOpts = C.terms.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
     v.innerHTML = '<div class="narrow">' +
       (C.deadlines.request ? '<p class="note" style="text-align:right">셀프 신청 마감 : <b style="color:var(--danger)">' + esc(C.deadlines.request) + '</b></p>' : '') +
-      '<div class="box" style="margin-bottom:24px;border-left:4px solid var(--danger)"><b style="color:var(--danger)">수강 취소는 여기가 아니라 <a href="#/refund" style="text-decoration:underline">환불 요청</a>에서 받아요.</b> <span class="note">기수 변경은 받지 않아요. 여기서는 현금영수증 번호 수정과 기타 문의만 접수해요.</span></div>' +
+      '<p class="note" style="margin:0 0 24px">수강 취소는 <a href="#/refund" style="color:var(--pink-deep);font-weight:700;text-decoration:underline">환불 요청</a>에서 받아요. 기수 변경은 받지 않아요. 여기서는 현금영수증 번호 수정과 기타 문의만 접수해요.</p>' +
       '<form class="form" id="reqForm" novalidate>' +
       field('신청 유형', true, '<div class="radios">' + ['현금영수증 수정', '기타 문의'].map(function (t, i) {
         return '<label><input type="radio" name="type" value="' + t + '"' + (i === 0 ? ' checked' : '') + '>' + t + '</label>';
@@ -432,20 +438,21 @@
   function renderInfo(v) {
     var termOpts = C.terms.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
     v.innerHTML = '<div class="narrow">' +
-      '<div class="box" style="margin-bottom:28px"><b style="color:var(--navy)">이수증과 나이스 연수 이력에 그대로 들어가는 정보예요.</b><br><span class="note">틀리면 이수 처리가 늦어져요. 잘못 넣었다면 같은 이름·휴대폰으로 다시 제출하면 최신 내용으로 바뀌어요.' +
-      ' 마감 <b style="color:var(--danger)">' + esc(infoDue()) + '</b>' + '</span></div>' +
+      '<div class="box" style="margin-bottom:28px"><b style="color:var(--navy)">이수증과 나이스 연수 이력에 그대로 들어가는 정보예요.</b><span class="note" style="display:block;word-break:keep-all;line-height:1.75;margin-top:6px">생년월일, 나이스 개인번호, 소속 학교, 소속 교육청이 맞는지 꼭 본인이 직접 확인해 주세요.<br>정확히 적지 않아 이수 등재에 문제가 생기면 본인 책임이 될 수 있어요.<br>잘못 넣었다면 같은 이름·휴대폰으로 다시 제출하면 최신 내용으로 바뀌어요.' +
+      '<span style="display:block;margin-top:8px">마감 <b style="color:var(--danger)">' + esc(infoDue()) + '</b></span>' + '</span></div>' +
       '<form class="form" id="infoForm" novalidate>' +
       field('수강 기수', true, '<select name="term"><option value="">선택</option>' + termOpts + '</select>', 'term') +
       field('성명', true, '<input type="text" name="name" autocomplete="name" placeholder="홍길동">', 'name', '띄어쓰기 없이 실명으로 입력해 주세요.') +
       field('생년월일', true, '<input type="text" name="birth" inputmode="numeric" maxlength="10" placeholder="19850315">', 'birth', '숫자 8자리로 입력하면 자동으로 정리돼요.') +
       field('휴대폰', true, '<input type="tel" name="phone" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000">', 'phone') +
       field('시도교육청', true, '<select name="sido"><option value="">선택</option>' + SIDO.map(function (s) { return '<option>' + s + '</option>'; }).join('') + '</select>', 'sido', '근무하는 학교가 속한 교육청을 골라 주세요.') +
-      field('학교명', true, '<input type="text" name="school" placeholder="OO초등학교">', 'school', '"OO초", "OO중"처럼 줄이지 말고 정식 명칭으로 적어 주세요.') +
+      field('학교명', true, '<input type="text" name="school" placeholder="OO초등학교">', 'school', '"OO초", "OO중"처럼 줄이지 말고 정식 명칭으로 적어 주세요. 파견 중이라면 원래 소속 학교를 적어 주세요.') +
       field('나이스 개인번호', true, '<input type="text" name="neis" autocapitalize="characters" placeholder="J123456789" maxlength="10">', 'neis', '영문 1자 + 숫자 9자. 나이스 > 나의 메뉴 > 인사기록에서 확인할 수 있어요.') +
       field('이메일', true, '<input type="email" name="email" autocomplete="email" placeholder="name@example.com">', 'email', '환불·이수 안내를 이메일로 보내 드려요.') +
       '</form>' + agreeBox() +
       '<div class="btns"><button class="btn navy" id="infoSubmit"><i class="xi-check"></i>이수정보 제출</button></div></div>';
     var f = $('#infoForm');
+    $('.agree', v).insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="selfok"> 본인이 직접 작성했고, 이수정보를 정확하게 적었음을 확인합니다.</label>');
     autoPhone(f.phone);
     f.birth.addEventListener('blur', function () {
       var b = normBirth(f.birth.value);
@@ -468,6 +475,7 @@
       if (!/^[A-Z][0-9]{9}$/.test(d.neis)) bad = setErr(f, 'neis', '나이스 개인번호는 영문 1자 + 숫자 9자예요. (예: J123456789)') || true;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) bad = setErr(f, 'email', '이메일 형식을 확인해 주세요.') || true;
       if (!$('#agree').checked) { alertBox('개인정보 수집·이용에 동의해 주세요.'); bad = true; }
+      else if (!$('#selfok').checked) { alertBox('본인이 직접 정확하게 적었는지 확인란에 체크해 주세요.'); bad = true; }
       if (bad) return focusErr(f);
       submit(this, 'info', d, function (res) {
         v.innerHTML = '<div class="narrow"><div class="result"><i class="xi-check-circle-o"></i><h4>' + (res.updated ? '이수정보가 수정됐어요' : '이수정보가 제출됐어요') + '</h4>' +

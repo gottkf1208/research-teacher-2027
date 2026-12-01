@@ -36,7 +36,7 @@
   function renderLogin(err) {
     $('#who').textContent = ''; $('#logout').hidden = true;
     $('#app').innerHTML = '<form class="login" id="lf"><img src="../assets/img/qk-teacher.webp" alt="">' +
-      '<h1>강사 페이지</h1><p>운영팀이 보내 드린 링크로 들어오시면 바로 열려요.<br>링크가 없다면 이름과 접속 코드를 넣어 주세요.</p>' +
+      '<h1>강사 로그인</h1><p>운영팀이 보내 드린 링크로 들어오시면 바로 열려요.<br>링크가 없다면 이름과 접속 코드를 넣어 주세요.</p>' +
       '<label for="ln">이름</label><input id="ln" autocomplete="name" placeholder="홍길동">' +
       '<label for="lk">접속 코드</label><input id="lk" autocomplete="off" autocapitalize="none" placeholder="운영팀이 보내 드린 8자리 코드">' +
       '<p class="err" id="le">' + esc(err || '') + '</p><button class="btn" type="submit">들어가기</button></form>';
@@ -280,13 +280,13 @@
   function drawAll() {
     var fin = D.state === 'final', arr = fin ? D.final : D.base, terms = Object.keys(D.days), chg = fin ? set(SC.moved(D.base, D.final, D.lecs)) : {};
     if (terms.indexOf(TERM) < 0) TERM = terms[0];
-    var st = {}; D.people.forEach(function (p) { st[p.name] = p.status; });
+    var st = {}, pms = {}; D.people.forEach(function (p) { st[p.name] = p.status; if (p.pm) pms[p.name] = 1; });
     $('#s5').innerHTML = '<h2><i>' + (fin ? '✓' : '□') + '</i>' + (fin ? '최종 확정 시간표' : '전체 시간표와 응답 현황') + '</h2><p class="lead">' + (fin ? '파랑은 내 강의예요. 기존 일정에서 바뀐 강의에는 변경 표시가 붙어 있어요.' : '지금은 기존 일정표(기준안)예요. 강사님들 응답을 모아 운영 책임자가 최종 확정해요.') + '</p>' +
       '<div class="tabs">' + terms.map(function (t) { var d = D.days[t]; return '<button type="button" class="' + (t === TERM ? 'on' : '') + '" data-t="' + esc(t) + '"><b>' + esc(t) + '</b><span>' + esc(md(d[0].date) + '(' + d[0].dow + ') ~ ' + md(d[d.length - 1].date) + '(' + d[d.length - 1].dow + ')') + '</span></button>'; }).join('') + '</div>' +
       table(arr, TERM, { me: set(D.mine) }, function (l) {
         if (fin) return chg[l.id] ? '<em class="chg">변경</em>' : '';
         var s = l.name ? st[l.name] || 'none' : 'none';
-        return '<em class="' + s + '">' + (l.name ? ST[s] : '강사 미정') + '</em>';
+        return '<em class="' + s + '">' + (l.name ? (pms[l.name] ? 'PM 상시 참석' : ST[s]) : '강사 미정') + '</em>';
       });
     $$('#s5 .tabs button').forEach(function (b) { b.onclick = function () { TERM = b.dataset.t; drawAll(); }; });
   }
