@@ -155,6 +155,7 @@ window.SchedAdmin = (function () {
         var s = statusOf(p), r = p.resp || {}, mine = mineOf(p.name), on = FOCUS === p.name;
         var items = mine.filter(function (id) { return r.items && r.items[id] && r.items[id].ok === false; });
         return '<div class="sc-p' + (on ? ' on' : '') + '" data-n="' + esc(p.name) + '"><header><b>' + esc(p.name) + '</b><span class="sc-chip ' + s + '">' + (p.pm ? 'PM · 3일 내내 참석' : ST[s]) + '</span><small>' + esc(p.pm ? '묻지 않아요' : p.at ? p.at.slice(5) + ' 응답' : p.seen ? p.seen.slice(5) + ' 열어 봄' : '아직 안 열어 봄') + '</small></header>' +
+          (r.redo ? '<p class="note"><b>' + esc(r.redo) + ' 날짜가 바뀌어 다시 확인이 필요해요.</b> 아직 새 날짜로 답하지 않으셨어요.</p>' : '') +
           ((r.assist || []).length ? '<p class="note">보조강사 희망: ' + esc(r.assist.map(function (k) { var m = k.split(':'); return R.base.days[m[0]] && R.base.days[m[0]][+m[1]] ? m[0] + ' ' + dayText(m[0], +m[1]) : ''; }).filter(Boolean).join(', ')) + '</p>' : '') +
           (on || s === 'adjust' ? (r.reason ? '<p class="why">' + esc(r.reason) + '</p>' : '') + (r.note ? '<p class="note">' + esc(r.note) + '</p>' : '') : '') +
           (items.length ? '<ul>' + items.map(function (id) {
@@ -259,7 +260,7 @@ window.SchedAdmin = (function () {
     if (!M) {
       var H = [2, 3, 2, 2, 1, 2, 2, 1], N = ['박성춘', '이대형', '변은정', '한세웅', '김햇살', '방정은', '이영균', '박성춘'];
       var T = ['교사 주도 현장 연구의 가치와 연구윤리', '디지털교육연구대회의 실제', '수업혁신사례연구대회의 실제(초등)', '수업혁신사례연구대회의 실제(중등)', '[실습] 현장 맞춤 연구 주제 선정', '인성교육실천사례연구대회의 실제', '수업 영상 촬영 및 편집 방법(영상·방송연구대회)', '연구하는 교사되기 로드맵(종합 질의응답)'];
-      var lecs = [], arr = {}, days = { '1기': [['2027-01-25', '월'], ['2027-01-26', '화'], ['2027-01-27', '수']], '2기': [['2027-02-15', '월'], ['2027-02-16', '화'], ['2027-02-17', '수']] };
+      var lecs = [], arr = {}, days = { '1기': [['2027-01-25', '월'], ['2027-01-26', '화'], ['2027-01-27', '수']], '2기': [['2027-02-02', '화'], ['2027-02-03', '수'], ['2027-02-04', '목']] };
       Object.keys(days).forEach(function (t) { days[t] = days[t].map(function (x) { return { date: x[0], dow: x[1] }; }); H.forEach(function (h, i) { lecs.push({ id: t + '-' + (i + 1), term: t, title: T[i], who: N[i], name: N[i], hours: h, all: i === 7 }); }); arr[t] = [[t + '-1', t + '-2'], [t + '-3', t + '-4', t + '-5'], [t + '-6', t + '-7', t + '-8']]; });
       var ok = function (ids) { var o = {}; ids.forEach(function (i) { o[i] = { ok: true }; }); return o; };
       M = { base: { lecs: lecs, days: days, arr: arr, at: '2026-12-01 20:00' }, draft: { arr: arr }, final: null, pins: {}, due: '12월 8일(화)까지', notice: '', site: 'https://snu27.dumokquoka.com',

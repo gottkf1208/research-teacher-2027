@@ -444,7 +444,7 @@ var TABS = {
   faq: function () { renderTable('FAQ', 'FAQ', '같은 문의가 두 번 오면 여기에 한 줄 추가하세요.', ['분류', '질문', '공개(Y)']); },
   sched: function () { renderTable('연수일정', '연수 일정', '날짜만 넣으면 요일은 자동이에요. 연수생 사이트 시간표에 바로 반영돼요.', ['기수', '날짜', '요일', '시작', '종료', '시간(h)', '내용', '강사']); },
   tsched: function () { renderTable('강사일정', '강사 일정 (단일 원본)', '위촉공문·안내문은 모두 이 표에서 나와요. 요일 자동.', ['날짜', '요일', '시작', '종료', '시간(h)', '기수', '강사명', '강의주제']); },
-  tinfo: function () { renderTable('강사정보', '강사 정보 (비공개 파일)', '주민번호·계좌는 연수생 시트와 다른 비공개 파일에 저장돼요. 목록에서는 가려져 보여요.', ['성명', '소속', '직위', '전화', '이메일', '참여·주차', '주민등록번호', '은행', '계좌번호', '제출시각']); },
+  tinfo: function () { renderTable('강사정보', '강사 정보 (비공개 파일)', '주민번호·계좌는 연수생 시트와 다른 비공개 파일에 저장돼요. 목록에서는 가려져 보여요.', ['성명', '소속', '직위', '전화', '이메일', '참여·주차', '주민등록번호', '은행', '계좌번호', '제출시각'], tinfoBox); },
   tnotice: function () { renderTable('강사공지', '강사 공지', '강사 페이지(사이트 /teacher/)의 강사 공지 탭에 보여요. 공개(Y)를 N으로 두면 숨겨지고, 고정(Y)은 맨 위에 올라가요. Zoom 주소나 강의실 안내처럼 강사님만 봐야 하는 내용을 여기에 적어요.', ['등록일', '분류', '제목', '고정(Y)', '공개(Y)']); },
   tmats: function () { renderTable('강사자료', '강사 자료 (초안 · 강의안 · 참고자료)', '강사님이 강사 페이지에서 올린 자료예요. 강사님이 공개를 허락한 강의안·참고자료는 소통 > 연수자료에도 대기(N)로 들어가 있어요.', ['등록시각', '성명', '단계', '강의', '제목', '종류', '쪽수', '연수생공개']); },
   tdoc: renderDoc,
@@ -524,6 +524,60 @@ function renderTable(sheet, title, sub, cols, extra) {
     $('#q').oninput = draw; if ($('#ft')) $('#ft').onchange = draw;
     if ($('#add')) $('#add').onclick = function () { editRow(sheet, t, null); };
     draw();
+  });
+}
+// 강사 정보: 제출 현황 + 지급용 엑셀 (강사 일정의 강사명 기준, 엑셀은 이 브라우저에서 만든다)
+function tinfoBox(el) {
+  var info = CACHE['강사정보'], nm = function (x) { return String(x || '').replace(/\s*외.*$/, '').replace(/\s/g, ''); };
+  el.innerHTML = '<p class="muted">제출 현황을 불러오는 중…</p>';
+  Promise.all([run('table', { sheet: '강사일정' }), run('table', { sheet: '강사자료' })]).then(function (T) {
+    var ts = T[0], terms = [], hrs = {}, names = [], by = {}, mats = {};
+    ts.rows.forEach(function (r) {
+      var n = nm(r['강사명']), t = String(r['기수'] || ''); if (!n || /보조/.test(String(r['역할'] || ''))) return;
+      if (terms.indexOf(t) < 0) terms.push(t);
+      if (!hrs[n]) { hrs[n] = {}; names.push(n); }
+      hrs[n][t] = (hrs[n][t] || 0) + (parseFloat(r['시간(h)']) || 0);
+    });
+    terms.sort();
+    T[1].rows.forEach(function (r) { var n = nm(r['성명']), st = String(r['단계'] || ''); if (!n) return; mats[n] = mats[n] || {}; mats[n][/초안/.test(st) ? 'd' : /참고/.test(st) ? 'r' : 'p'] = 1; });
+    info.rows.forEach(function (r) { var n = nm(r['성명']); if (!n) return; by[n] = r; if (names.indexOf(n) < 0) { names.push(n); hrs[n] = {}; } });
+    var list = names.map(function (n) { var r = by[n] || {}; return { name: n, r: r, m: mats[n] || {}, base: !!r['제출시각'], rrn: !!r['주민등록번호'], acct: !!(r['계좌번호'] && r['은행']) }; });
+    var done = list.filter(function (x) { return x.base && x.rrn && x.acct; }).length;
+    var sum = function (n) { return terms.reduce(function (a, t) { return a + (hrs[n][t] || 0); }, 0); };
+    // 세목: [묶음, 항목, 냈는지]
+    var has = function (k) { return function (x) { return !!String(x.r[k] == null ? '' : x.r[k]).trim(); }; };
+    var ITEMS = [['기본 정보', '소속', has('소속')], ['기본 정보', '직위', has('직위')], ['기본 정보', '연락처', has('전화')], ['기본 정보', '이메일', has('이메일')], ['기본 정보', '생일', has('생년월일')], ['기본 정보', '참여·주차', has('참여·주차')],
+      ['강사 소개', '사진', has('사진')], ['강사 소개', '학위', has('학위')], ['강사 소개', '약력', has('약력')], ['강사 소개', '연구·입상', has('연구·입상 경력')], ['강사 소개', '공문 이력', has('공문용 이력')],
+      ['지급 정보', '주민번호', has('주민등록번호')], ['지급 정보', '은행·계좌', function (x) { return x.acct; }], ['지급 정보', '예금주', has('예금주')],
+      ['강의자료', '초안', function (x) { return !!x.m.d; }], ['강의자료', '강의안', function (x) { return !!x.m.p; }], ['강의자료', '참고자료', function (x) { return !!x.m.r; }]];
+    var groups = []; ITEMS.forEach(function (it) { var g = groups[groups.length - 1]; if (g && g[0] === it[0]) g[1]++; else groups.push([it[0], 1]); });
+    var edge = {}, c = 0; groups.forEach(function (g) { edge[c] = 1; c += g[1]; });
+    var bl = function (k) { return edge[k] ? ' style="border-left:1px solid var(--line);text-align:center"' : ' style="text-align:center"'; };
+    el.innerHTML = '<div class="toolbar"><b>제출 현황</b><span class="muted">강사 ' + list.length + '명 중 ' + done + '명이 지급 정보(주민등록번호 · 계좌)까지 다 냈어요. 초록 점은 냄, 빈칸은 아직이에요.</span><span class="grow"></span><button class="btn navy sm" id="tiXl">지급용 엑셀 내려받기</button></div>' +
+      '<style>.ti th, .ti td { padding: 8px 6px; font-size: 13px; } .ti th:first-child, .ti td:first-child { padding-left: 12px; } .ti i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--ok); vertical-align: middle; }</style>' +
+      '<div class="tbl-wrap" style="margin-bottom:22px"><table class="tbl ti"><thead>' +
+      '<tr><th rowspan="2">성명</th><th rowspan="2">낸 항목</th>' + groups.map(function (g) { return '<th colspan="' + g[1] + '" style="text-align:center;border-left:1px solid var(--line);border-bottom:1px solid var(--line)">' + esc(g[0]) + '</th>'; }).join('') + '</tr>' +
+      '<tr>' + ITEMS.map(function (it, k) { return '<th' + bl(k).replace('style="', 'style="top:36px;font-weight:700;font-size:12.5px;') + '>' + esc(it[1]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      list.map(function (x) {
+        var n = ITEMS.filter(function (it) { return it[2](x); }).length;
+        return '<tr><td><b>' + esc(x.name) + '</b></td><td>' + (n === ITEMS.length ? '<span class="badge b-ok">다 냄</span>' : n ? '<span class="badge b-navy">' + n + ' / ' + ITEMS.length + '</span>' : '<span class="badge b-red">안 냄</span>') + '</td>' +
+          ITEMS.map(function (it, k) { return '<td' + bl(k) + '>' + (it[2](x) ? '<i></i>' : '') + '</td>'; }).join('') +
+          '</tr>';
+      }).join('') + '</tbody></table></div>';
+    $('#tiXl').onclick = function () {
+      loadXlsx().then(function () {
+        var head = ['성명', '소속', '직위', '생년월일', '주민등록번호', '은행', '계좌번호', '예금주', '전화', '이메일'].concat(terms.map(function (t) { return t + ' 강의시간'; }), ['강의시간 합계', '제출시각']);
+        var pay = [head].concat(list.map(function (x) { return head.slice(0, 10).map(function (h) { return h === '성명' ? x.name : String(x.r[h] == null ? '' : x.r[h]); }).concat(terms.map(function (t) { return hrs[x.name][t] || 0; }), [sum(x.name), String(x.r['제출시각'] || '')]); }));
+        var all = [info.headers].concat(info.rows.map(function (r) { return info.headers.map(function (h) { return String(r[h] == null ? '' : r[h]); }); }));
+        var wb = XLSX.utils.book_new(), w1 = XLSX.utils.aoa_to_sheet(pay), w2 = XLSX.utils.aoa_to_sheet(all);
+        w1['!cols'] = head.map(function (h) { return { wch: /소속|이메일|계좌|주민/.test(h) ? 22 : 13 }; });
+        var w3 = XLSX.utils.aoa_to_sheet([['성명'].concat(ITEMS.map(function (it) { return it[0] + ' - ' + it[1]; }))].concat(list.map(function (x) { return [x.name].concat(ITEMS.map(function (it) { return it[2](x) ? 'O' : ''; })); })));
+        XLSX.utils.book_append_sheet(wb, w1, '지급용'); XLSX.utils.book_append_sheet(wb, w2, '입력 내용 전체'); XLSX.utils.book_append_sheet(wb, w3, '제출 현황');
+        var d = new Date(), ymd = d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2);
+        saveBlob(new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), '강사정보_지급용_' + ymd + '.xlsx');
+        toast('주민등록번호와 계좌가 들어 있는 파일이에요. 교수님께만 전해 주세요.', 5000);
+      }).catch(function (e) { toast(e.message || '엑셀을 만들지 못했어요.', 5000); });
+    };
   });
 }
 var DUPS = {};
@@ -2483,12 +2537,12 @@ function MOCK(a, p) {
   var people = names.map(function (n, i) { return { name: n, phone: '010-1234-' + (1000 + i), term: i % 2 ? '2기' : '1기', state: i === 5 ? '대기' : i === 9 ? '취소' : '신청', paid: i % 4 !== 0, issue: i % 3 === 0 ? 'NEIS 번호 형식' : '', done: true }; });
   if (a === 'kakao') return { ok: true, total: 3, miss: 1, open: 1, channel: '', rows: [{ id: 3, ts: Date.now() - 6e5, u: 'a1b2c3', q: '주차는 어디에 하나요?', hit: '', s: 0, done: 0 }, { id: 2, ts: Date.now() - 36e5, u: 'd4e5f6', q: '환불은 언제 돼요?', hit: '환불은 언제 되나요?', s: 1.2, done: 0 }, { id: 1, ts: Date.now() - 72e5, u: 'a1b2c3', q: '기수 바꾸고 싶어요', hit: '기수를 바꿀 수 있나요?', s: 1.23, done: 0 }] };
   if (a === 'kakaoFaq') return { ok: true };
-  if (a === 'boot') return { dups: { '김하늘': [{ phone: '010-1234-1000', term: '1기', school: '예시초등학교' }, { phone: '010-5555-2222', term: '1기', school: '다른초등학교' }] }, board: { qna: 1, refund: 2 }, email: 'pm@example.com', terms: ['1기', '2기'], byTerm: { '1기': { 신청: 205, 대기: 3, 취소: 4 }, '2기': { 신청: 140, 대기: 0, 취소: 2 } }, pending: 3, issues: 14, total: 348, ssUrl: '#', site: 'https://snu27.dumokquoka.com', settings: { 사이트주소: 'https://snu27.dumokquoka.com', 이수정보마감: '2027-02-10', '연수기간_1기': '2027-02-15~2027-02-17', '연수기간_2기': '2027-02-04~2027-02-06', '줌링크_1기': 'https://zoom.us/j/000', 환불소요: '영업일 기준 2~3주' } };
+  if (a === 'boot') return { dups: { '김하늘': [{ phone: '010-1234-1000', term: '1기', school: '예시초등학교' }, { phone: '010-5555-2222', term: '1기', school: '다른초등학교' }] }, board: { qna: 1, refund: 2 }, email: 'pm@example.com', terms: ['1기', '2기'], byTerm: { '1기': { 신청: 205, 대기: 3, 취소: 4 }, '2기': { 신청: 140, 대기: 0, 취소: 2 } }, pending: 3, issues: 14, total: 348, ssUrl: '#', site: 'https://snu27.dumokquoka.com', settings: { 사이트주소: 'https://snu27.dumokquoka.com', 이수정보마감: '2027-02-10', '연수기간_1기': '2027-02-02~2027-02-04', '연수기간_2기': '2027-02-04~2027-02-06', '줌링크_1기': 'https://zoom.us/j/000', 환불소요: '영업일 기준 2~3주' } };
   people[3].name = '김하늘'; people[3].phone = '010-5555-2222';
   var D = ['2027-02-15', '2027-02-16', '2027-02-17'];
   people.forEach(function (x, i) { x.school = '예시초등학교'; x.days = {}; D.forEach(function (d, j) { x.days[d] = j < 2 ? (i % 5 === 1 && j === 1 ? { in: '', out: '', hours: 0, status: '결석' } : i % 4 === 2 && j === 1 ? { in: '09:05', out: '', hours: 0, status: '퇴실 미체크' } : { in: '08:5' + (i % 9), out: '15:0' + (i % 5), hours: 5, status: '정상' }) : { in: '', out: '', hours: 0, status: '예정' }; }); x.total = Object.keys(x.days).reduce(function (t, d) { return t + x.days[d].hours; }, 0); x.judge = i % 5 === 1 ? 'N' : i % 4 === 2 ? '확인 필요' : '진행 중'; x.dup = x.name === '김하늘'; x.refund = i === 4 ? '검토 중' : ''; });
   if (a === 'attendance') return { ok: true, term: p.term, need: 12, grace: 10, today: '2027-02-16', days: D.map(function (d, j) { return { date: d, dow: ['월', '화', '수'][j], startHm: '09:00', endHm: '15:00', hours: 5 }; }), counts: { '2027-02-15': { in: 12, out: 12, noIn: 0, noOut: 0 }, '2027-02-16': { in: 9, out: 7, noIn: 3, noOut: 2 }, '2027-02-17': { in: 0, out: 0, noIn: 0, noOut: 0 } }, people: people.filter(function (x) { return x.state === '신청'; }) };
-  if (a === 'mailCtx') return { settings: { 연수원메일: '', 연수원담당: '교육연수원 담당자', 운영: '연구하는 교사되기 운영팀', 문의메일: 'gottkf1208@snu.ac.kr', '연수기간_1기': '2027-01-25~2027-01-27', '연수기간_2기': '2027-02-15~2027-02-17' }, terms: ['1기', '2기'],
+  if (a === 'mailCtx') return { settings: { 연수원메일: '', 연수원담당: '교육연수원 담당자', 운영: '연구하는 교사되기 운영팀', 문의메일: 'gottkf1208@snu.ac.kr', '연수기간_1기': '2027-01-25~2027-01-27', '연수기간_2기': '2027-02-02~2027-02-04' }, terms: ['1기', '2기'],
     by: { '1기': { 신청: 398, 대기: 12, 취소: 9, Y: 0, N: 0 }, '2기': { 신청: 352, 대기: 0, 취소: 4, Y: 0, N: 0 } },
     refunds: [{ no: 'F0002', name: '정민준', phone: '010-1234-1004', term: '1기', reason: '중복 신청', at: '2027-01-02 14:40' }],
     tsched: [{ date: '2027-01-25', dow: '월', start: '13:00', end: '15:00', term: '1기', who: '박성춘 교수님', org: '', topic: '연구하는 교사의 길', note: '대면' }, { date: '2027-01-25', dow: '월', start: '15:00', end: '18:00', term: '1기', who: '이대형', org: '', topic: '디지털교육 연구대회의 실제', note: '' }, { date: '2027-01-26', dow: '화', start: '13:00', end: '15:00', term: '1기', who: '미정', topic: '수업혁신 사례 연구 (초등)', note: '' }],
@@ -2517,7 +2571,7 @@ function MOCK(a, p) {
       { k: '계약일', label: '계약 체결일', g: '기간', v: '2026년    월    일' }] } }];
   if (a === 'docGet') return { id: 'D1', kind: '공문', title: '', data: docTemplates()[0].data };
   if (a === 'docSave') return { ok: true, id: 'D1' };
-  if (a === 'receipts') return { fee: 100000, course: '연구하는 교사되기 2027', org: '서울대학교 사범대학 교육연수원', periods: { '1기': '2027-01-25~2027-01-27', '2기': '2027-02-15~2027-02-17' }, cert: { course: '연구하는 교사되기 2027', kind: '원격직무연수', use: '연수비 납입 증명 서류', issuerName: '○○○', seal: '', logo: '', issuedAt: new Date().toISOString().slice(0, 10) }, issuer: { name: '㈜예시컨설팅', biz: '000-00-00000', ceo: '홍길동', addr: '서울시 예시구 예시로 1', tel: '02-000-0000' },
+  if (a === 'receipts') return { fee: 100000, course: '연구하는 교사되기 2027', org: '서울대학교 사범대학 교육연수원', periods: { '1기': '2027-01-25~2027-01-27', '2기': '2027-02-02~2027-02-04' }, cert: { course: '연구하는 교사되기 2027', kind: '원격직무연수', use: '연수비 납입 증명 서류', issuerName: '○○○', seal: '', logo: '', issuedAt: new Date().toISOString().slice(0, 10) }, issuer: { name: '㈜예시컨설팅', biz: '000-00-00000', ceo: '홍길동', addr: '서울시 예시구 예시로 1', tel: '02-000-0000' },
     people: people.map(function (x, i) { return { term: x.term, name: x.name, phone: x.phone, school: '예시초등학교', state: x.state, paid: x.paid, paidAt: x.paid ? '2026-12-2' + (i % 9) : '', amount: 100000, cashNo: i === 1 ? '010-9999-0000' : x.phone, cashDone: i % 5 === 3, cashAt: '2027-02-12', rcptNo: i === 2 ? 'R27-0001' : '' }; }) };
   if (a === 'report') return { terms: ['1기', '2기'], fee: 100000, split: { assoc: 40, a: 10, b: 20, c: 70 }, refunds: { '환불 완료': 9, '검토 중': 2 }, sido: { 경기: { '1기': 142, '2기': 120 }, 서울: { '1기': 88, '2기': 71 }, 인천: { '1기': 31, '2기': 25 }, 충남: { '1기': 18, '2기': 22 } },
     by: { '1기': { 신청: 398, 대기: 12, 취소: 9, 입금: 391, 미입금: 7, 입금액: 39100000, 이수: 372, 미이수: 11, 미확정: 15, 이수정보: 380, days: [{ date: '2027-01-25', dow: '월', in: 389, out: 381 }, { date: '2027-01-26', dow: '화', in: 384, out: 380 }, { date: '2027-01-27', dow: '수', in: 380, out: 377 }] },
@@ -2541,14 +2595,14 @@ function MOCK(a, p) {
   if (a === 'people') return people;
   if (a === 'check') return { total: 348, issues: people.filter(function (x) { return x.issue; }).map(function (x) { return { term: x.term, name: x.name, phone: x.phone, problem: x.issue, fixed: false }; }), phones: '' };
   if (a === 'assignGet') { var T = [['13:00', '15:00', 2, '교사 주도 현장 연구의 가치와 연구윤리', '박성춘 교수님', '김햇살', '대면'], ['15:00', '18:00', 3, '디지털교육연구대회의 실제', '이대형 선생님', '', '']], T2 = [['13:00', '15:00', 2, '수업혁신사례연구대회의 실제(초등)', '미정', '', ''], ['15:00', '17:00', 2, '수업혁신사례연구대회의 실제(중등)', '한세웅 선생님', '이대형', '원격'], ['17:00', '18:00', 1, '현장 맞춤 연구 주제 선정', '김햇살 선생님', '김햇살', '']], T3 = [['13:00', '15:00', 2, '인성교육실천사례연구대회의 실제', '방정은 선생님', '한세웅', ''], ['15:00', '17:00', 2, '수업 영상 촬영 및 편집 방법', '미정', '', ''], ['17:00', '18:00', 1, '연구하는 교사되기 로드맵(종합 질의응답)', '박성춘 교수님 외 강사진', '김햇살, 이대형, 한세웅, 방정은', '대면']];
-    var out = []; [['1기', ['2027-01-25', '2027-01-26', '2027-01-27']], ['2기', ['2027-02-15', '2027-02-16', '2027-02-17']]].forEach(function (t, ti) { t[1].forEach(function (d, di) { [T, T2, T3][di].forEach(function (c) { out.push({ term: t[0], date: d, dow: '월화수'[di], start: c[0], end: c[1], hours: c[2], title: c[3], who: ti ? (di ? '미정' : c[4]) : c[4], assts: ti ? '' : c[5], mode: ti ? '' : c[6] }); }); }); });
+    var out = []; [['1기', ['2027-01-25', '2027-01-26', '2027-01-27']], ['2기', ['2027-02-02', '2027-02-03', '2027-02-04']]].forEach(function (t, ti) { t[1].forEach(function (d, di) { [T, T2, T3][di].forEach(function (c) { out.push({ term: t[0], date: d, dow: '월화수'[di], start: c[0], end: c[1], hours: c[2], title: c[3], who: ti ? (di ? '미정' : c[4]) : c[4], assts: ti ? '' : c[5], mode: ti ? '' : c[6] }); }); }); });
     return { terms: ['1기', '2기'], slots: out, names: ['김햇살', '박성춘', '방정은', '이대형', '한세웅'] }; }
   if (a === 'assignSave') return { ok: true, count: (p.items || []).length };
   if (a === 'table') {
     if (p.sheet === '신청자') return { headers: ['기수', '성명', '연락처', '소속학교', '입금일', '상태', '메모'], rows: people.map(function (x, i) { return { _row: i + 2, 기수: x.term, 성명: x.name, 연락처: x.phone, 소속학교: '예시초등학교', 입금일: i % 4 === 1 ? '2026-12-15' : '', 상태: x.state, 메모: '' }; }) };
     if (p.sheet === '회의') return { headers: ['날짜', '제목', '참석자', '안건', '회의록', '결정사항', '할 일', '상태'], rows: [
-      { _row: 2, 날짜: '2026-11-24', 제목: '2027 운영 킥오프', 참석자: '두목쿼카, 박성춘 교수님, 간사', 안건: '1. 일정 확정 (1기 1/25~27, 2기 2/15~17)\n2. 강사 섭외 현황\n3. 교크협 계약', 회의록: '', 결정사항: '신청 기간은 12/7~12/24', '할 일': '· 계약서 초안 검토 (교수님)\n· 홍보 카드뉴스 (간사)', 상태: '예정' }] };
-    if (p.sheet === '연수일정') return { headers: ['기수', '날짜', '요일', '시작', '종료', '시간(h)', '내용', '강사'], rows: [['1기', '2027-01-25'], ['1기', '2027-01-26'], ['1기', '2027-01-27'], ['2기', '2027-02-15']].reduce(function (o, d) { return o.concat([{ 기수: d[0], 날짜: d[1], 시작: '13:00', 종료: '15:00', 내용: '연구하는 교사의 길', 강사: '박성춘 교수님' }, { 기수: d[0], 날짜: d[1], 시작: '15:00', 종료: '18:00', 내용: '연구대회의 실제', 강사: '미정' }]); }, []) };
+      { _row: 2, 날짜: '2026-11-24', 제목: '2027 운영 킥오프', 참석자: '두목쿼카, 박성춘 교수님, 간사', 안건: '1. 일정 확정 (1기 1/25~27, 2기 2/2~4)\n2. 강사 섭외 현황\n3. 교크협 계약', 회의록: '', 결정사항: '신청 기간은 12/7~12/24', '할 일': '· 계약서 초안 검토 (교수님)\n· 홍보 카드뉴스 (간사)', 상태: '예정' }] };
+    if (p.sheet === '연수일정') return { headers: ['기수', '날짜', '요일', '시작', '종료', '시간(h)', '내용', '강사'], rows: [['1기', '2027-01-25'], ['1기', '2027-01-26'], ['1기', '2027-01-27'], ['2기', '2027-02-02']].reduce(function (o, d) { return o.concat([{ 기수: d[0], 날짜: d[1], 시작: '13:00', 종료: '15:00', 내용: '연구하는 교사의 길', 강사: '박성춘 교수님' }, { 기수: d[0], 날짜: d[1], 시작: '15:00', 종료: '18:00', 내용: '연구대회의 실제', 강사: '미정' }]); }, []) };
     if (p.sheet === '문자기록') return { headers: ['보낸시각', '문자종류', '대상', '인원', '내용'], rows: [{ _row: 2, 보낸시각: '2027-01-20 10:12', 문자종류: '신청 확정·환영', 대상: '1기 신청', 인원: '205' }] };
     if (p.sheet === '셀프신청') return { headers: ['접수시각', '접수번호', '유형', '성명', '휴대폰', '현재기수', '희망기수', '현금영수증번호', '내용', '처리상태', '처리메모', '처리일'], rows: [
       { _row: 2, 접수시각: '2027-01-26 09:20', 유형: '수강취소', 성명: '김하늘', 휴대폰: '010-1234-1000', 현재기수: '1기', 처리상태: '접수' },
