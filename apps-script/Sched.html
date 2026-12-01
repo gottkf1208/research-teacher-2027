@@ -155,6 +155,7 @@ window.SchedAdmin = (function () {
         var s = statusOf(p), r = p.resp || {}, mine = mineOf(p.name), on = FOCUS === p.name;
         var items = mine.filter(function (id) { return r.items && r.items[id] && r.items[id].ok === false; });
         return '<div class="sc-p' + (on ? ' on' : '') + '" data-n="' + esc(p.name) + '"><header><b>' + esc(p.name) + '</b><span class="sc-chip ' + s + '">' + (p.pm ? 'PM · 3일 내내 참석' : ST[s]) + '</span><small>' + esc(p.pm ? '묻지 않아요' : p.at ? p.at.slice(5) + ' 응답' : p.seen ? p.seen.slice(5) + ' 열어 봄' : '아직 안 열어 봄') + '</small></header>' +
+          (r.redo ? '<p class="note"><b>' + esc(r.redo) + ' 날짜가 바뀌어 다시 확인이 필요해요.</b> 아직 새 날짜로 답하지 않으셨어요.</p>' : '') +
           ((r.assist || []).length ? '<p class="note">보조강사 희망: ' + esc(r.assist.map(function (k) { var m = k.split(':'); return R.base.days[m[0]] && R.base.days[m[0]][+m[1]] ? m[0] + ' ' + dayText(m[0], +m[1]) : ''; }).filter(Boolean).join(', ')) + '</p>' : '') +
           (on || s === 'adjust' ? (r.reason ? '<p class="why">' + esc(r.reason) + '</p>' : '') + (r.note ? '<p class="note">' + esc(r.note) + '</p>' : '') : '') +
           (items.length ? '<ul>' + items.map(function (id) {
