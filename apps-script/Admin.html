@@ -530,8 +530,8 @@ function renderTable(sheet, title, sub, cols, extra) {
 function tinfoBox(el) {
   var info = CACHE['강사정보'], nm = function (x) { return String(x || '').replace(/\s*외.*$/, '').replace(/\s/g, ''); };
   el.innerHTML = '<p class="muted">제출 현황을 불러오는 중…</p>';
-  run('table', { sheet: '강사일정' }).then(function (ts) {
-    var terms = [], hrs = {}, names = [], by = {};
+  Promise.all([run('table', { sheet: '강사일정' }), run('table', { sheet: '강사자료' })]).then(function (T) {
+    var ts = T[0], terms = [], hrs = {}, names = [], by = {}, mats = {};
     ts.rows.forEach(function (r) {
       var n = nm(r['강사명']), t = String(r['기수'] || ''); if (!n || /보조/.test(String(r['역할'] || ''))) return;
       if (terms.indexOf(t) < 0) terms.push(t);
@@ -539,14 +539,31 @@ function tinfoBox(el) {
       hrs[n][t] = (hrs[n][t] || 0) + (parseFloat(r['시간(h)']) || 0);
     });
     terms.sort();
+    T[1].rows.forEach(function (r) { var n = nm(r['성명']), st = String(r['단계'] || ''); if (!n) return; mats[n] = mats[n] || {}; mats[n][/초안/.test(st) ? 'd' : /참고/.test(st) ? 'r' : 'p'] = 1; });
     info.rows.forEach(function (r) { var n = nm(r['성명']); if (!n) return; by[n] = r; if (names.indexOf(n) < 0) { names.push(n); hrs[n] = {}; } });
-    var list = names.map(function (n) { var r = by[n] || {}; return { name: n, r: r, base: !!r['제출시각'], rrn: !!r['주민등록번호'], acct: !!(r['계좌번호'] && r['은행']) }; });
-    var done = list.filter(function (x) { return x.base && x.rrn && x.acct; }).length, tag = function (ok) { return ok ? '<span class="badge b-ok">냄</span>' : '<span class="badge b-red">안 냄</span>'; };
+    var list = names.map(function (n) { var r = by[n] || {}; return { name: n, r: r, m: mats[n] || {}, base: !!r['제출시각'], rrn: !!r['주민등록번호'], acct: !!(r['계좌번호'] && r['은행']) }; });
+    var done = list.filter(function (x) { return x.base && x.rrn && x.acct; }).length;
     var sum = function (n) { return terms.reduce(function (a, t) { return a + (hrs[n][t] || 0); }, 0); };
-    el.innerHTML = '<div class="toolbar"><b>제출 현황</b><span class="muted">강사 ' + list.length + '명 중 ' + done + '명이 지급 정보(주민등록번호 · 계좌)까지 다 냈어요.</span><span class="grow"></span><button class="btn navy sm" id="tiXl">지급용 엑셀 내려받기</button></div>' +
-      '<div class="tbl-wrap" style="margin-bottom:22px"><table class="tbl"><thead><tr><th>성명</th>' + terms.map(function (t) { return '<th>' + esc(t) + ' 강의</th>'; }).join('') + '<th>기본 정보</th><th>주민등록번호</th><th>계좌</th><th>제출시각</th></tr></thead><tbody>' +
-      list.map(function (x) { return '<tr><td><b>' + esc(x.name) + '</b></td>' + terms.map(function (t) { return '<td>' + (hrs[x.name][t] ? hrs[x.name][t] + '시간' : '') + '</td>'; }).join('') + '<td>' + tag(x.base) + '</td><td>' + tag(x.rrn) + '</td><td>' + tag(x.acct) + '</td><td>' + esc(x.r['제출시각'] || '') + '</td></tr>'; }).join('') +
-      '</tbody></table></div>';
+    // 세목: [묶음, 항목, 냈는지]
+    var has = function (k) { return function (x) { return !!String(x.r[k] == null ? '' : x.r[k]).trim(); }; };
+    var ITEMS = [['기본 정보', '소속', has('소속')], ['기본 정보', '직위', has('직위')], ['기본 정보', '연락처', has('전화')], ['기본 정보', '이메일', has('이메일')], ['기본 정보', '생일', has('생년월일')], ['기본 정보', '참여·주차', has('참여·주차')],
+      ['강사 소개', '사진', has('사진')], ['강사 소개', '학위', has('학위')], ['강사 소개', '약력', has('약력')], ['강사 소개', '연구·입상', has('연구·입상 경력')], ['강사 소개', '공문 이력', has('공문용 이력')],
+      ['지급 정보', '주민번호', has('주민등록번호')], ['지급 정보', '은행·계좌', function (x) { return x.acct; }], ['지급 정보', '예금주', has('예금주')],
+      ['강의자료', '초안', function (x) { return !!x.m.d; }], ['강의자료', '강의안', function (x) { return !!x.m.p; }], ['강의자료', '참고자료', function (x) { return !!x.m.r; }]];
+    var groups = []; ITEMS.forEach(function (it) { var g = groups[groups.length - 1]; if (g && g[0] === it[0]) g[1]++; else groups.push([it[0], 1]); });
+    var edge = {}, c = 0; groups.forEach(function (g) { edge[c] = 1; c += g[1]; });
+    var bl = function (k) { return edge[k] ? ' style="border-left:1px solid var(--line);text-align:center"' : ' style="text-align:center"'; };
+    el.innerHTML = '<div class="toolbar"><b>제출 현황</b><span class="muted">강사 ' + list.length + '명 중 ' + done + '명이 지급 정보(주민등록번호 · 계좌)까지 다 냈어요. 초록 점은 냄, 빈칸은 아직이에요.</span><span class="grow"></span><button class="btn navy sm" id="tiXl">지급용 엑셀 내려받기</button></div>' +
+      '<style>.ti th, .ti td { padding: 8px 6px; font-size: 13px; } .ti th:first-child, .ti td:first-child { padding-left: 12px; } .ti i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--ok); vertical-align: middle; }</style>' +
+      '<div class="tbl-wrap" style="margin-bottom:22px"><table class="tbl ti"><thead>' +
+      '<tr><th rowspan="2">성명</th><th rowspan="2">낸 항목</th>' + groups.map(function (g) { return '<th colspan="' + g[1] + '" style="text-align:center;border-left:1px solid var(--line);border-bottom:1px solid var(--line)">' + esc(g[0]) + '</th>'; }).join('') + '</tr>' +
+      '<tr>' + ITEMS.map(function (it, k) { return '<th' + bl(k).replace('style="', 'style="top:36px;font-weight:700;font-size:12.5px;') + '>' + esc(it[1]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      list.map(function (x) {
+        var n = ITEMS.filter(function (it) { return it[2](x); }).length;
+        return '<tr><td><b>' + esc(x.name) + '</b></td><td>' + (n === ITEMS.length ? '<span class="badge b-ok">다 냄</span>' : n ? '<span class="badge b-navy">' + n + ' / ' + ITEMS.length + '</span>' : '<span class="badge b-red">안 냄</span>') + '</td>' +
+          ITEMS.map(function (it, k) { return '<td' + bl(k) + '>' + (it[2](x) ? '<i></i>' : '') + '</td>'; }).join('') +
+          '</tr>';
+      }).join('') + '</tbody></table></div>';
     $('#tiXl').onclick = function () {
       loadXlsx().then(function () {
         var head = ['성명', '소속', '직위', '생년월일', '주민등록번호', '은행', '계좌번호', '예금주', '전화', '이메일'].concat(terms.map(function (t) { return t + ' 강의시간'; }), ['강의시간 합계', '제출시각']);
@@ -554,7 +571,8 @@ function tinfoBox(el) {
         var all = [info.headers].concat(info.rows.map(function (r) { return info.headers.map(function (h) { return String(r[h] == null ? '' : r[h]); }); }));
         var wb = XLSX.utils.book_new(), w1 = XLSX.utils.aoa_to_sheet(pay), w2 = XLSX.utils.aoa_to_sheet(all);
         w1['!cols'] = head.map(function (h) { return { wch: /소속|이메일|계좌|주민/.test(h) ? 22 : 13 }; });
-        XLSX.utils.book_append_sheet(wb, w1, '지급용'); XLSX.utils.book_append_sheet(wb, w2, '입력 내용 전체');
+        var w3 = XLSX.utils.aoa_to_sheet([['성명'].concat(ITEMS.map(function (it) { return it[0] + ' - ' + it[1]; }))].concat(list.map(function (x) { return [x.name].concat(ITEMS.map(function (it) { return it[2](x) ? 'O' : ''; })); })));
+        XLSX.utils.book_append_sheet(wb, w1, '지급용'); XLSX.utils.book_append_sheet(wb, w2, '입력 내용 전체'); XLSX.utils.book_append_sheet(wb, w3, '제출 현황');
         var d = new Date(), ymd = d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2);
         saveBlob(new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), '강사정보_지급용_' + ymd + '.xlsx');
         toast('주민등록번호와 계좌가 들어 있는 파일이에요. 교수님께만 전해 주세요.', 5000);
