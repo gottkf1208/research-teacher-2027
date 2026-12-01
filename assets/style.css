@@ -866,3 +866,18 @@ h3.sec::before { background: var(--pink); }
 .pill.pill-teacher { margin-left: 10px; padding: 4px 13px; border: 0; border-radius: 999px; background: #fdeaf1; color: #c2255c; font-weight: 700; }
 .pill.pill-teacher i { color: #c2255c; }
 .pill.pill-teacher:hover { background: #fbd5e3; color: #a61e4d; }
+
+/* 카카오톡 채널 바로가기 */
+.pill.pill-kakao { margin-left: 10px; padding: 4px 13px; border: 0; border-radius: 999px; background: #fee500; color: #191600; font-weight: 700; }
+.pill.pill-kakao i { color: #191600; }
+.pill.pill-kakao:hover { background: #f5dc00; color: #191600; }
+.pill.pill-kakao + .pill.pill-teacher { margin-left: 6px; }
+.quickmenu a.qm-kakao { background: #fee500; color: #191600; font-weight: 700; }
+.quickmenu a.qm-kakao i { color: #191600; }
+.quickmenu a.qm-kakao:hover { background: #f5dc00; color: #191600; }
+@media (max-width: 640px) {
+  .util .right { min-width: 0; }
+  .util .pill { white-space: nowrap; padding: 0 8px; font-size: 12px; }
+  .util .pill.pill-kakao, .util .pill.pill-teacher { padding: 3px 9px; margin-left: 6px; }
+  .pill-kakao .k-more { display: none; }
+}
