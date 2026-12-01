@@ -954,16 +954,22 @@
   var BOT_STOP = '요나있수어해게는은이가을를에도할하좀돼되고면데서와과의로까지어떻게뭐예언제디서받보싶';
   function botGrams(s) { var n = botNorm(s), g = {}; for (var i = 0; i < n.length - 1; i++) { var k = n.substr(i, 2); if (BOT_SB.indexOf(k) < 0) g[k] = 1; } return g; }
   function botSylls(s) { var g = {}; botNorm(s).split('').forEach(function (c) { if (BOT_STOP.indexOf(c) < 0) g[c] = 1; }); return g; }
-  function botSearch(q) {
+  // 질문 끝의 부탁·물음 말투는 걷어 내고, 어느 질문에나 붙는 낱말은 키워드 가산점을 주지 않는다 (카카오 챗봇 cloudflare/worker.js kkSearch와 같은 방식)
+  var BOT_ASK = /(좀\s*)?(알려\s*주(세요|실\s*수\s*있(나요|을까요))|알려\s*줘요?|알고\s*싶(어요|습니다)|궁금(해요|합니다)|문의\s*(드려요|드립니다|합니다)|부탁\s*(드려요|드립니다)|해\s*주세요|주세요|인가요|일까요|(할|될)\s*수\s*있(나요|을까요)|가능(한가요|할까요|해요)|뭐예요|뭔가요)/g;
+  var BOT_GENERIC = '어디 언제 어떻게 방법 확인 안 못 다른 또 꼭 시간 번호 이름 했는데 어디서 연수'.split(' ');
+  function botSearch(q0) {
+    var q = String(q0 || '').replace(BOT_ASK, ' ');
     var qg = Object.keys(botGrams(q)), qs = Object.keys(botSylls(q)), qn = botNorm(q);
     if (!qg.length && !qs.length) return [];
     return (C.faq || []).map(function (f) {
       var t = f.q + ' ' + (f.kw || '') + ' ' + f.cat, tg = botGrams(t), ts = botSylls(t), ag = botGrams(f.a), h = 0, ah = 0, sh = 0;
       qg.forEach(function (k) { if (tg[k]) h++; else if (ag[k]) ah++; });
       qs.forEach(function (c) { if (ts[c]) sh++; });
-      var kwb = String(f.kw || '').split(/\s+/).filter(function (k) { return k.length > 1 && qn.indexOf(botNorm(k)) >= 0; }).length;
-      return { f: f, s: (qg.length ? (h + 0.25 * ah) / qg.length : 0) * 0.6 + (qs.length ? sh / qs.length : 0) * 0.4 + 0.3 * kwb };
-    }).filter(function (x) { return x.s >= 0.5; }).sort(function (a, b) { return b.s - a.s; });
+      var hits = String(f.kw || '').split(/\s+/).filter(function (k) { return k.length > 1 && BOT_GENERIC.indexOf(k) < 0 && qn.indexOf(botNorm(k)) >= 0; });
+      hits = hits.filter(function (k) { return !hits.some(function (o) { return o !== k && o.indexOf(k) >= 0; }); });
+      var kwb = hits.reduce(function (n, k) { return n + (botNorm(k).length >= 4 ? 1.5 : 1); }, 0);
+      return { f: f, k: hits.length, s: (qg.length ? (h + 0.25 * ah) / qg.length : 0) * 0.6 + (qs.length ? sh / qs.length : 0) * 0.4 + 0.3 * kwb };
+    }).filter(function (x) { return x.s >= (x.k ? 0.5 : 0.72); }).sort(function (a, b) { return b.s - a.s; });
   }
   function botInit() {
     if ($('#qbotBtn')) return;

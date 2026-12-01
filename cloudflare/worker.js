@@ -156,13 +156,93 @@ async function attend(env, d) {
   return out;
 }
 
+// ───── 카카오톡 채널 챗봇(스킬) ─────
+//  · 채널로 들어온 질문을 사이트 쿼카 도우미와 같은 방식으로 FAQ에서 찾아 바로 답한다(답은 FAQ 시트 내용 그대로)
+//  · 못 찾은 질문은 지어내지 않고 Q&A 게시판을 안내하고, 운영자 페이지 '카카오 채널'에 남긴다
+//  · 카카오 사용자 키는 저장하지 않는다(같은 사람의 질문을 묶어 보기 위한 짧은 암호화 값만)
+const SITE = 'https://snu27.dumokquoka.com';
+const KK_ROUTES = [[/셀프 신청|현금영수증 수정/, '/#/request', '셀프 신청'], [/환불 요청/, '/#/refund', '환불 요청'], [/Q&A/, '/#/qna', 'Q&A 게시판'], [/내 현황/, '/#/status', '내 현황 조회'], [/출석체크/, '/#/attend', '출석체크'], [/연수자료/, '/#/materials', '연수자료'], [/이수정보/, '/#/info', '이수정보 입력'], [/일정·시간표/, '/#/schedule', '일정·시간표'], [/접속 안내/, '/#/access', '접속 안내']];
+const KK_CHIPS = ['납입증명서가 필요해요', '환불은 언제 돼요?', '출석은 어떻게 해요?', '이수증은 어디서 받아요?', '입금은 어떻게 해요?'];
+const KK_SB = '어디 디서 어떻 떻게 나요 하나 있나 싶어 해요 돼요 되나 하면 는데 에서 으로 할수 수있 언제'.split(' ');
+const KK_STOP = '요나있수어해게는은이가을를에도할하좀돼되고면데서와과의로까지어떻게뭐예언제디서받보싶';
+// 질문 끝에 붙는 부탁·물음 말투("알려주세요", "가능한가요")는 뜻이 없으니 먼저 걷어 낸다
+const KK_ASK = /(좀\s*)?(알려\s*주(세요|실\s*수\s*있(나요|을까요))|알려\s*줘요?|알고\s*싶(어요|습니다)|궁금(해요|합니다)|문의\s*(드려요|드립니다|합니다)|부탁\s*(드려요|드립니다)|해\s*주세요|주세요|인가요|일까요|(할|될)\s*수\s*있(나요|을까요)|가능(한가요|할까요|해요)|뭐예요|뭔가요)/g;
+// 어느 질문에나 붙는 낱말은 키워드 가산점을 주지 않는다
+const KK_GENERIC = '어디 언제 어떻게 방법 확인 안 못 다른 또 꼭 시간 번호 이름 했는데 어디서 연수'.split(' ');
+const kkNorm = s => String(s || '').toLowerCase().replace(/[^0-9a-z가-힣]/g, '');
+const kkGrams = s => { const n = kkNorm(s), g = {}; for (let i = 0; i < n.length - 1; i++) { const k = n.substr(i, 2); if (KK_SB.indexOf(k) < 0) g[k] = 1; } return g; };
+const kkSylls = s => { const g = {}; kkNorm(s).split('').forEach(c => { if (KK_STOP.indexOf(c) < 0) g[c] = 1; }); return g; };
+// 사이트 쿼카 도우미(assets/app.js botSearch)와 같은 방식. 한쪽을 고치면 다른 쪽도 같이 고친다
+function kkSearch(faq, q0) {
+  const q = String(q0 || '').replace(KK_ASK, ' ');
+  const qg = Object.keys(kkGrams(q)), qs = Object.keys(kkSylls(q)), qn = kkNorm(q);
+  if (!qg.length && !qs.length) return [];
+  return (faq || []).map(f => {
+    const t = f.q + ' ' + (f.kw || '') + ' ' + f.cat, tg = kkGrams(t), ts = kkSylls(t), ag = kkGrams(f.a);
+    let h = 0, ah = 0, sh = 0;
+    qg.forEach(k => { if (tg[k]) h++; else if (ag[k]) ah++; });
+    qs.forEach(c => { if (ts[c]) sh++; });
+    let hits = String(f.kw || '').split(/\s+/).filter(k => k.length > 1 && KK_GENERIC.indexOf(k) < 0 && qn.indexOf(kkNorm(k)) >= 0);
+    hits = hits.filter(k => !hits.some(o => o !== k && o.indexOf(k) >= 0));   // '현금영수증'이 맞았으면 그 안의 '영수증'은 또 세지 않는다
+    const kwb = hits.reduce((n, k) => n + (kkNorm(k).length >= 4 ? 1.5 : 1), 0);
+    return { f: f, k: hits.length, s: (qg.length ? (h + 0.25 * ah) / qg.length : 0) * 0.6 + (qs.length ? sh / qs.length : 0) * 0.4 + 0.3 * kwb };
+  }).filter(x => x.s >= (x.k ? 0.5 : 0.72)).sort((a, b) => b.s - a.s);   // 키워드가 하나도 안 맞으면 더 엄격하게
+}
+const kkChip = q => ({ action: 'message', label: q.length > 14 ? q.slice(0, 13) + '…' : q, messageText: q });
+const kkOut = (text, chips) => ({ version: '2.0', template: { outputs: [{ simpleText: { text: text.slice(0, 1000) } }], quickReplies: chips.slice(0, 5).map(kkChip) } });
+function kkAnswer(faq, q) {
+  if (!q || /^(안녕|안녕하세요|하이|시작|처음으로|도움말|메뉴)[\s!.~?]*$/.test(q)) {
+    return { hit: '-', s: 0, out: kkOut('안녕하세요, 연구하는 교사되기 2027 쿼카 도우미예요 : )\n입금, 환불, 출석, 이수처럼 자주 묻는 것은 바로 답해 드려요.\n\n내 입금 상태처럼 개인 기록 확인이 필요한 일은 연수 사이트에서 볼 수 있어요.\n' + SITE, KK_CHIPS) };
+  }
+  const r = kkSearch(faq, q);
+  if (!r.length) {
+    return { hit: '', s: 0, out: kkOut('이건 제가 정확히 모르는 질문이에요. 잘못 안내하면 안 되니까 운영팀에 전달해 둘게요.\n\n답이 꼭 필요한 일은 연수 사이트 Q&A 게시판에 남겨 주시면 운영팀이 직접 답해 드려요. (채팅창에는 이름·연락처를 적지 않으셔도 돼요)\n▶ Q&A 게시판: ' + SITE + '/#/qna', KK_CHIPS) };
+  }
+  const top = r[0].f, links = [];
+  KK_ROUTES.forEach(x => { if (links.length < 2 && x[0].test(top.a)) links.push('▶ ' + x[2] + ': ' + SITE + x[1]); });
+  if (/(제\s|저는|저의|제가|내\s|확인\s?(해|좀)|누락|오류|틀렸|안\s?(돼|되|나와)|처리\s?해)/.test(q) && links.join('').indexOf('/#/qna') < 0) links.push('▶ 내 경우 문의하기: ' + SITE + '/#/qna');
+  const tail = links.length ? '\n\n' + links.join('\n') : '';
+  const head = '[' + top.q + ']\n';
+  let body = String(top.a);
+  if (head.length + body.length + tail.length > 1000) body = body.slice(0, 1000 - head.length - tail.length - 1) + '…';
+  const more = r.slice(1, 4).map(x => x.f.q);
+  return { hit: top.q, s: Math.round(r[0].s * 100) / 100, out: kkOut(head + body + tail, more.length ? more : KK_CHIPS.slice(0, 3)) };
+}
+async function kkTable(env) {
+  if (mem.kk) return;
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS kakao (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, u TEXT NOT NULL, q TEXT NOT NULL, hit TEXT NOT NULL, s REAL NOT NULL, done INTEGER NOT NULL DEFAULT 0)').run();
+  mem.kk = 1;
+}
+async function kakao(req, env, ctx) {
+  let p = {}; try { p = await req.json(); } catch (e) {}
+  const ur = p.userRequest || {}, q = String(ur.utterance || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  let faq = []; try { faq = JSON.parse(await content(env, ctx)).faq || []; } catch (e) {}
+  const a = kkAnswer(faq, q);
+  if (q && a.hit !== '-') ctx.waitUntil((async () => {
+    await kkTable(env);
+    const u = (ur.user && ur.user.id && env.KEY) ? (await hmac('kakao|' + ur.user.id, env.KEY)).slice(0, 6) : '';
+    await env.DB.prepare('INSERT INTO kakao (ts, u, q, hit, s) VALUES (?, ?, ?, ?, ?)').bind(Date.now(), u, q, a.hit, a.s).run();
+    await env.DB.prepare('DELETE FROM kakao WHERE id <= (SELECT MAX(id) FROM kakao) - 3000').run();
+  })().catch(() => {}));
+  return reply(a.out);
+}
+// 운영자 페이지용(열쇠 필요): 들어온 질문 목록, 확인 표시
+async function kakaoLog(env, p) {
+  await kkTable(env);
+  const ids = (p.done || []).map(Number).filter(Boolean);
+  for (let i = 0; i < ids.length; i += 50) await env.DB.batch(ids.slice(i, i + 50).map(id => env.DB.prepare('UPDATE kakao SET done = ? WHERE id = ?').bind(p.undo ? 0 : 1, id)));
+  const rows = await env.DB.prepare('SELECT id, ts, u, q, hit, s, done FROM kakao ORDER BY id DESC LIMIT 300').all();
+  const n = await env.DB.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN hit = '' THEN 1 ELSE 0 END) AS miss, SUM(CASE WHEN hit = '' AND done = 0 THEN 1 ELSE 0 END) AS open, MAX(CASE WHEN hit = '' THEN id ELSE 0 END) AS lastMiss FROM kakao").first();
+  return { ok: true, rows: rows.results, total: n.total || 0, miss: n.miss || 0, open: n.open || 0, lastMiss: n.lastMiss || 0 };
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     try {
       // 앱스 스크립트 전용(열쇠 필요): 명단 올리기, 출석 줄 가져가기
-      if (url.pathname === '/push' || url.pathname === '/pull') {
+      if (url.pathname === '/push' || url.pathname === '/pull' || url.pathname === '/kakao/log') {
         if (!env.KEY || req.headers.get('X-Key') !== env.KEY) return reply({ ok: false, error: 'forbidden' }, 403);
         const p = await req.json();
         if (url.pathname === '/push') {
@@ -180,9 +260,11 @@ export default {
           if (p.assets) { await kvPut(env, 'assets', p.assets); delete mem.assets; }
           return reply({ ok: true });
         }
+        if (url.pathname === '/kakao/log') return reply(await kakaoLog(env, p));
         const rows = await env.DB.prepare('SELECT id, ts, term, date, kind, h, memo FROM attend WHERE id > ? ORDER BY id LIMIT 1000').bind(Number(p.after) || 0).all();
         return reply({ ok: true, rows: rows.results });
       }
+      if (url.pathname === '/kakao') return await kakao(req, env, ctx);
       if (req.method === 'GET') return reply(await content(env, ctx));
       const body = await req.text();
       let p = {}; try { p = JSON.parse(body); } catch (e) {}
