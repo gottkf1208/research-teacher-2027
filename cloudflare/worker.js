@@ -165,10 +165,16 @@ const KK_ROUTES = [[/셀프 신청|현금영수증 수정/, '/#/request', '셀�
 const KK_CHIPS = ['납입증명서가 필요해요', '환불은 언제 돼요?', '출석은 어떻게 해요?', '이수증은 어디서 받아요?', '입금은 어떻게 해요?'];
 const KK_SB = '어디 디서 어떻 떻게 나요 하나 있나 싶어 해요 돼요 되나 하면 는데 에서 으로 할수 수있 언제'.split(' ');
 const KK_STOP = '요나있수어해게는은이가을를에도할하좀돼되고면데서와과의로까지어떻게뭐예언제디서받보싶';
+// 질문 끝에 붙는 부탁·물음 말투("알려주세요", "가능한가요")는 뜻이 없으니 먼저 걷어 낸다
+const KK_ASK = /(좀\s*)?(알려\s*주(세요|실\s*수\s*있(나요|을까요))|알려\s*줘요?|알고\s*싶(어요|습니다)|궁금(해요|합니다)|문의\s*(드려요|드립니다|합니다)|부탁\s*(드려요|드립니다)|해\s*주세요|주세요|인가요|일까요|(할|될)\s*수\s*있(나요|을까요)|가능(한가요|할까요|해요)|뭐예요|뭔가요)/g;
+// 어느 질문에나 붙는 낱말은 키워드 가산점을 주지 않는다
+const KK_GENERIC = '어디 언제 어떻게 방법 확인 안 못 다른 또 꼭 시간 번호 이름 했는데 어디서 연수'.split(' ');
 const kkNorm = s => String(s || '').toLowerCase().replace(/[^0-9a-z가-힣]/g, '');
 const kkGrams = s => { const n = kkNorm(s), g = {}; for (let i = 0; i < n.length - 1; i++) { const k = n.substr(i, 2); if (KK_SB.indexOf(k) < 0) g[k] = 1; } return g; };
 const kkSylls = s => { const g = {}; kkNorm(s).split('').forEach(c => { if (KK_STOP.indexOf(c) < 0) g[c] = 1; }); return g; };
-function kkSearch(faq, q) {
+// 사이트 쿼카 도우미(assets/app.js botSearch)와 같은 방식. 한쪽을 고치면 다른 쪽도 같이 고친다
+function kkSearch(faq, q0) {
+  const q = String(q0 || '').replace(KK_ASK, ' ');
   const qg = Object.keys(kkGrams(q)), qs = Object.keys(kkSylls(q)), qn = kkNorm(q);
   if (!qg.length && !qs.length) return [];
   return (faq || []).map(f => {
@@ -176,9 +182,11 @@ function kkSearch(faq, q) {
     let h = 0, ah = 0, sh = 0;
     qg.forEach(k => { if (tg[k]) h++; else if (ag[k]) ah++; });
     qs.forEach(c => { if (ts[c]) sh++; });
-    const kwb = String(f.kw || '').split(/\s+/).filter(k => k.length > 1 && qn.indexOf(kkNorm(k)) >= 0).length;
-    return { f: f, s: (qg.length ? (h + 0.25 * ah) / qg.length : 0) * 0.6 + (qs.length ? sh / qs.length : 0) * 0.4 + 0.3 * kwb };
-  }).filter(x => x.s >= 0.5).sort((a, b) => b.s - a.s);
+    let hits = String(f.kw || '').split(/\s+/).filter(k => k.length > 1 && KK_GENERIC.indexOf(k) < 0 && qn.indexOf(kkNorm(k)) >= 0);
+    hits = hits.filter(k => !hits.some(o => o !== k && o.indexOf(k) >= 0));   // '현금영수증'이 맞았으면 그 안의 '영수증'은 또 세지 않는다
+    const kwb = hits.reduce((n, k) => n + (kkNorm(k).length >= 4 ? 1.5 : 1), 0);
+    return { f: f, k: hits.length, s: (qg.length ? (h + 0.25 * ah) / qg.length : 0) * 0.6 + (qs.length ? sh / qs.length : 0) * 0.4 + 0.3 * kwb };
+  }).filter(x => x.s >= (x.k ? 0.5 : 0.72)).sort((a, b) => b.s - a.s);   // 키워드가 하나도 안 맞으면 더 엄격하게
 }
 const kkChip = q => ({ action: 'message', label: q.length > 14 ? q.slice(0, 13) + '…' : q, messageText: q });
 const kkOut = (text, chips) => ({ version: '2.0', template: { outputs: [{ simpleText: { text: text.slice(0, 1000) } }], quickReplies: chips.slice(0, 5).map(kkChip) } });
