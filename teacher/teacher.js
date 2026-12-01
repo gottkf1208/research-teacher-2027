@@ -1,11 +1,12 @@
-/* 연구하는 교사되기 2027 · 강사 페이지 (강사 일정 조율) */
+/* 연구하는 교사되기 2027 · 강사 페이지 (일정 조율 · 강의자료 · 강사 공지 · 내 정보) */
 (function () {
   'use strict';
   var CFG = window.SITE_CONFIG || {}, API = (CFG.API_URL || '').trim(), API2 = (CFG.API_FALLBACK || '').trim();
   var DEMO = /[?&]demo/.test(location.search) || !API;
   var KEY = 'snu27_teacher';
   var D = null, L = {}, UI = null, VIEW = {}, TERM = null;
-  var NUM = ['①', '②', '③'];
+  var H = null, TAB = 'sched', MAT = { open: null, mode: 'file' };
+  var TABS = [['sched', '일정 조율'], ['mat', '강의자료'], ['notice', '강사 공지'], ['info', '내 정보']];
 
   function $(s, el) { return (el || document).querySelector(s); }
   function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -70,6 +71,7 @@
     $('#who').textContent = sir(D.me); $('#logout').hidden = false;
     $('#mail').textContent = D.mail || ''; $('#mail').href = 'mailto:' + (D.mail || '');
     render();
+    if (!H) loadHub();
   }
   function myLecs() { return D.lecs.filter(function (l) { return l.name === D.me; }); }
   function joinLecs() { return D.lecs.filter(function (l) { return l.all && l.name !== D.me; }); }
@@ -78,9 +80,30 @@
     return SC.statusOf(D.my, D.mine);
   }
 
+  // ───────── 탭 ─────────
+  function loadHub() {
+    api('teacherHub', { key: load().key }).then(function (r) { if (!r.ok) return; H = r; if (TAB === 'sched') drawTabs(); else render(); }).catch(function () {});
+  }
+  function tabsHtml() {
+    var todo = { sched: myStatus() === 'none', mat: H && !H.mats.length, info: H && !H.info.at };
+    return TABS.map(function (t) { return '<button type="button" class="' + (t[0] === TAB ? 'on' : '') + '" data-t="' + t[0] + '">' + t[1] + (todo[t[0]] ? '<i title="아직 하지 않았어요"></i>' : '') + '</button>'; }).join('');
+  }
+  function drawTabs() {
+    var n = $('#tnav'); if (!n) return;
+    n.innerHTML = tabsHtml();
+    $$('button', n).forEach(function (b) { b.onclick = function () { TAB = b.dataset.t; MAT.open = null; render(); window.scrollTo(0, 0); }; });
+  }
   function render() {
+    if (TAB === 'sched') return renderSched();
+    var b = $('.bar'); if (b) b.remove();
+    $('#app').innerHTML = '<nav class="tnav" id="tnav"></nav><div id="view">' + (H ? '' : '<div class="loading">불러오는 중…</div>') + '</div>';
+    drawTabs();
+    if (H) ({ mat: drawMat, notice: drawNotice, info: drawInfo })[TAB]();
+  }
+
+  function renderSched() {
     var st = myStatus(), fin = D.state === 'final';
-    var h = '<section class="hello"><img src="../assets/img/qk-teacher.webp" alt=""><div><h1>' + esc(D.me) + ' 강사님, 반갑습니다 : )</h1>' +
+    var h = '<nav class="tnav" id="tnav"></nav><section class="hello"><img src="../assets/img/qk-teacher.webp" alt=""><div><h1>' + esc(D.me) + ' 강사님, 반갑습니다 : )</h1>' +
       '<p>' + (fin ? '강사 일정이 최종 확정됐어요. 아래에서 내 강의 시간을 확인해 주세요.' : '기존 일정표대로 가능한지 알려 주세요. 어려운 시간이 있으면 옮기고 싶은 자리와 이유를 함께 적어 주시면 돼요.') + '</p><div class="meta">' +
       '<span class="pill ' + st + '">' + (fin ? '최종 확정 ' + esc(D.finalAt) : st === 'none' ? '아직 응답 전' : '내 응답: ' + ST[st] + (D.my && D.my.at ? ' · ' + esc(D.my.at) : '')) + '</span>' +
       (!fin && D.due ? '<span class="pill">응답 기한 ' + esc(D.due) + '</span>' : '') + '</div></div></section>' +
@@ -89,6 +112,7 @@
     else h += asksSec() + '<section class="sec" id="s1"></section><section class="sec" id="s2"></section><section class="sec" id="s3" hidden></section><section class="sec" id="s4"></section>';
     h += '<section class="sec" id="s5"></section>';
     $('#app').innerHTML = h;
+    drawTabs();
     if (!fin) { drawLecs(); drawAvail(); drawWish(); drawReason(); drawBar(); bindAsks(); }
     else { var b = $('.bar'); if (b) b.remove(); }
     drawAll();
@@ -298,9 +322,193 @@
     }).join('') + '</ul></section>';
   }
 
+
+  // ───────── 강의자료 (초안 → 강의안 → 참고자료) ─────────
+  var STAGES = [
+    { k: '초안', t: '강의 초안', s: '10쪽 이내', d: '완성본이 아니어도 괜찮아요. 강사님들끼리 겹치거나 빠진 내용을 맞추는 데 써요.', ph: '예: 수업혁신(중등) 강의 초안' },
+    { k: '강의안', t: '강의안', s: '최종본', d: '실제 강의에 쓰실 최종 강의안이에요. PDF로 올려 주시면 가장 좋아요.', ph: '예: 수업혁신사례연구대회의 실제(중등) 강의안' },
+    { k: '참고자료', t: '강의 참고자료', s: '패들렛 · 웹앱 등', d: '연수생과 나눌 패들렛, 웹앱, 노션, 영상 같은 링크를 올려 주세요.', ph: '예: 연구 주제 찾기 패들렛' }
+  ];
+  function lecNames() { var o = []; myLecs().forEach(function (l) { var n = title(l); if (o.indexOf(n) < 0) o.push(n); }); return o; }
+  function matItem(m, mine) {
+    return '<li><a href="' + esc(m.link) + '" target="_blank" rel="noopener"><b>' + esc(m.title) + '</b></a><small>' + (mine ? '' : esc(sir(m.who)) + ' · ') + esc(m.kind || '링크') + (m.pages ? ' · ' + esc(m.pages) + '쪽' : '') + (m.lec ? ' · ' + esc(m.lec) : '') + ' · ' + esc(String(m.at).slice(5)) + '</small>' +
+      (m.desc ? '<p>' + esc(m.desc) + '</p>' : '') +
+      (mine ? '<div class="mrow">' + (m.stage === '초안' ? '<span class="chip">강사진만 봐요</span>' : m.open ? '<span class="chip ok">연수생 공개 허락</span>' : '<span class="chip">강사진만 봐요</span>') + '<button type="button" class="del" data-id="' + m.id + '">지우기</button></div>' : '') + '</li>';
+  }
+  function drawMat() {
+    var names = lecNames(), done = STAGES.map(function (s) { return H.mats.filter(function (m) { return m.stage === s.k; }); });
+    var h = '<section class="sec"><h2><i>↑</i>강의자료 올리기</h2><p class="lead">초안 → 강의안 → 참고자료 순서로 올려 주세요. 강의안과 참고자료는 공개를 허락하신 것만 운영팀 확인 뒤 연수생 연수자료 페이지에 올라가요.</p><div class="stages">';
+    STAGES.forEach(function (s, i) {
+      var open = MAT.open === s.k, file = MAT.mode === 'file' && H.files;
+      h += '<div class="stage' + (done[i].length ? ' done' : '') + '" data-k="' + s.k + '"><header><i>' + (i + 1) + '</i><div><b>' + s.t + '</b><span>' + s.s + '</span></div>' + (done[i].length ? '<em>' + done[i].length + '건 올림</em>' : '<em class="no">아직 없음</em>') + '</header><p>' + s.d + '</p>' +
+        (done[i].length ? '<ul class="mlist">' + done[i].map(function (m) { return matItem(m, true); }).join('') + '</ul>' : '');
+      if (!open) h += '<button type="button" class="btn line add">' + (done[i].length ? '하나 더 올리기' : '올리기') + '</button>';
+      else {
+        h += '<form class="mform">' + (names.length > 1 ? '<label>어느 강의 자료인가요?</label><select name="lec">' + names.map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('') + '</select>' : '') +
+          '<label>자료 제목</label><input name="title" maxlength="100" placeholder="' + s.ph + '">' +
+          (H.files ? '<div class="seg two"><button type="button" class="' + (file ? 'on yes' : '') + '" data-m="file">파일 올리기</button><button type="button" class="' + (file ? '' : 'on yes') + '" data-m="link">링크로 올리기</button></div>' : '') +
+          (file ? '<label>파일 <small>PDF · PPT · 한글 등, 300MB까지</small></label><input type="file" name="file">' : '<label>공유 링크 <small>https:// 로 시작하는 주소</small></label><input name="link" inputmode="url" placeholder="https://">' + (H.files ? '' : '<p class="hint">파일은 구글 드라이브·캔바 등에 올린 뒤 "링크가 있는 모든 사용자 보기"로 공유한 주소를 넣어 주세요.</p>')) +
+          (s.k === '초안' ? '<label>쪽수 <small>10쪽 이내</small></label><input name="pages" type="number" min="1" max="10" inputmode="numeric" placeholder="예: 8" style="max-width:140px">' : '') +
+          '<label>설명 <small>선택</small></label><input name="desc" maxlength="300" placeholder="자료를 한 줄로 소개해 주세요">' +
+          (s.k === '초안' ? '' : '<label class="ck"><input type="checkbox" name="open"' + (s.k === '참고자료' ? ' checked' : '') + '><span>연수생에게 공개해도 좋아요 <small>운영팀이 확인한 뒤 연수자료 페이지에 올라가요</small></span></label>') +
+          '<div class="prog" hidden><i></i><span></span></div><div class="frow"><button type="button" class="btn line cancel">취소</button><button type="submit" class="btn">올리기</button></div></form>';
+      }
+      h += '</div>';
+    });
+    h += '</div></section>';
+    var sh = H.shared || [];
+    h += '<section class="sec"><h2><i>⇄</i>다른 강사님 자료</h2><p class="lead">15시간이 하나의 교육과정으로 이어지도록, 앞뒤 강의의 초안과 강의안을 서로 확인해 주세요.</p>' +
+      (sh.length ? STAGES.map(function (s) { var l = sh.filter(function (m) { return m.stage === s.k; }); return l.length ? '<h3 class="sub">' + s.t + '</h3><ul class="mlist">' + l.map(function (m) { return matItem(m, false); }).join('') + '</ul>' : ''; }).join('') : '<p class="empty">아직 올라온 자료가 없어요.</p>') + '</section>';
+    $('#view').innerHTML = h;
+    $$('.stage').forEach(function (el) {
+      var k = el.dataset.k, add = $('.add', el), f = $('.mform', el);
+      if (add) add.onclick = function () { MAT.open = k; MAT.mode = k === '참고자료' ? 'link' : 'file'; drawMat(); };
+      $$('.del', el).forEach(function (b) {
+        b.onclick = function () {
+          if (!confirm('이 자료를 지울까요?')) return;
+          b.disabled = true;
+          api('teacherMatDel', { key: load().key, id: +b.dataset.id }).then(function (r) { if (!r.ok) { b.disabled = false; return toast(r.error || '지우지 못했어요.', 4500); } H = r; drawMat(); drawTabs(); toast('지웠어요.'); }).catch(function () { b.disabled = false; toast('지금 연결이 원활하지 않아요.'); });
+        };
+      });
+      if (!f) return;
+      $$('.seg button', f).forEach(function (b) { b.onclick = function () { MAT.mode = b.dataset.m; drawMat(); }; });
+      $('.cancel', f).onclick = function () { MAT.open = null; drawMat(); };
+      f.onsubmit = function (e) {
+        e.preventDefault();
+        var v = function (n) { return f.elements[n] ? f.elements[n].value.trim() : ''; };
+        var meta = { key: load().key, stage: k, lec: v('lec') || lecNames()[0] || '', title: v('title'), desc: v('desc'), pages: v('pages'), open: !!(f.elements.open && f.elements.open.checked) };
+        var file = f.elements.file && f.elements.file.files[0], link = v('link');
+        if (!meta.title) return toast('자료 제목을 넣어 주세요.');
+        if (k === '초안' && !(+meta.pages >= 1)) return toast('초안의 쪽수를 넣어 주세요.');
+        if (k === '초안' && +meta.pages > 10) return toast('강의 초안은 10쪽 이내로 올려 주세요.');
+        if (f.elements.file ? !file : !/^https:\/\/\S+$/.test(link)) return toast(f.elements.file ? '올릴 파일을 골라 주세요.' : 'https:// 로 시작하는 공유 링크를 넣어 주세요.');
+        var btn = $('button[type=submit]', f), pg = $('.prog', f); btn.disabled = true;
+        var ok = function (r) { H = r; MAT.open = null; drawMat(); drawTabs(); toast('올렸어요. 고맙습니다 : )', 3500); };
+        var bad = function (e) { btn.disabled = false; pg.hidden = true; toast((e && e.message !== 'busy' && e.message) || '지금 연결이 원활하지 않아요. 잠시 뒤 다시 눌러 주세요.', 5000); };
+        if (file) {
+          pg.hidden = false;
+          upload(file, meta, function (p) { $('i', pg).style.width = Math.round(p * 100) + '%'; $('span', pg).textContent = '올리는 중 ' + Math.round(p * 100) + '% · 창을 닫지 말아 주세요'; }).then(ok).catch(bad);
+        } else api('teacherMatAdd', Object.assign(meta, { link: link })).then(function (r) { if (!r.ok) throw new Error(r.error); ok(r); }).catch(bad);
+      };
+    });
+  }
+  // 파일을 잘라서 보낸다. 서버가 다음에 받을 자리(next)를 알려 주므로 중간에 끊겨도 이어서 올라간다
+  function b64(blob) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(String(fr.result).split(',')[1] || ''); }; fr.onerror = rej; fr.readAsDataURL(blob); }); }
+  function upload(file, meta, onProg) {
+    onProg(0);
+    return api('teacherFileStart', Object.assign({ fname: file.name, mime: file.type, size: file.size }, meta)).then(function (r) {
+      if (!r.ok) throw new Error(r.error);
+      var off = 0, tries = 0;
+      var step = function () {
+        return b64(file.slice(off, off + r.chunk)).then(function (s) { return api('teacherFileChunk', { key: meta.key, up: r.up, off: off, b64: s }); }).then(function (x) {
+          if (!x.ok) throw new Error(x.error);
+          if (x.done) { onProg(1); return x; }
+          if (x.next <= off && ++tries > 3) throw new Error('파일을 올리다 끊겼어요. 다시 올려 주세요.');
+          off = x.next; onProg(off / file.size); return step();
+        });
+      };
+      return step();
+    });
+  }
+
+  // ───────── 강사 공지 ─────────
+  var NOPEN = null;
+  function drawNotice() {
+    var list = H.notices || [];
+    if (NOPEN === null && list.length) NOPEN = list[0].id;
+    $('#view').innerHTML = '<section class="sec"><h2><i>!</i>강사 공지</h2><p class="lead">강의 준비와 당일 진행에 필요한 안내예요. 새 안내가 생기면 여기에 올릴게요.</p>' +
+      (list.length ? '<div class="nlist">' + list.map(function (n) {
+        return '<article class="nitem' + (n.id === NOPEN ? ' open' : '') + '"><button type="button" data-id="' + n.id + '">' + (n.pin ? '<span class="chip pk">꼭 확인</span>' : '') + (n.cat ? '<span class="chip">' + esc(n.cat) + '</span>' : '') + '<b>' + esc(n.title) + '</b><time>' + esc(String(n.date).slice(5).replace('-', '.')) + '</time></button><div class="nbody">' + esc(n.body) + '</div></article>';
+      }).join('') + '</div>' : '<p class="empty">아직 공지가 없어요.</p>') + '</section>';
+    $$('.nitem > button').forEach(function (b) { b.onclick = function () { NOPEN = NOPEN === +b.dataset.id ? 0 : +b.dataset.id; drawNotice(); }; });
+  }
+
+  // ───────── 내 정보 ─────────
+  function myDays() {
+    var arr = D.state === 'final' ? D.final : D.base, P = SC.place(arr, D.lecs), o = {}, pm = (person(D.me) || {}).pm;
+    Object.keys(D.days).forEach(function (t) { D.days[t].forEach(function (x) { if (pm) o[x.date] = { term: t, dow: x.dow, lecs: [] }; }); });
+    myLecs().concat(joinLecs()).forEach(function (l) { var p = P[l.id], x = D.days[p.term][p.day]; (o[x.date] = o[x.date] || { term: p.term, dow: x.dow, lecs: [] }).lecs.push(p.start + '~' + p.end + ' ' + title(l)); });
+    return Object.keys(o).sort().map(function (d) { o[d].date = d; return o[d]; });
+  }
+  function drawInfo() {
+    var I = H.info, days = myDays();
+    var fld = function (n, label, val, attr, hint) { return '<div class="fld"><label for="i_' + n + '">' + label + (hint ? ' <small>' + hint + '</small>' : '') + '</label><input id="i_' + n + '" name="' + n + '" value="' + esc(val || '') + '" ' + (attr || '') + '></div>'; };
+    var h = '<form id="inf"><section class="sec"><h2><i>1</i>위촉 공문에 들어가는 정보</h2><p class="lead">연수원에 내는 강사 위촉 공문에 그대로 실려요. 정확하게 적어 주세요.' + (I.at ? ' <b class="saved">' + esc(I.at) + ' 제출</b>' : '') + '</p><div class="grid2">' +
+      fld('name', '성명', D.me, 'readonly') + fld('pos', '직위', I.pos, 'maxlength="30" placeholder="예: 교사, 수석교사"') +
+      fld('org', '소속', I.org, 'maxlength="80" placeholder="예: 경기도 ○○시 ○○초등학교"', '지역명까지') + fld('birth', '생년월일', String(I.birth || '').replace(/\D/g, ''), 'inputmode="numeric" maxlength="8" placeholder="예: 19900101"', '8자리') +
+      fld('phone', '연락처', I.phone, 'inputmode="tel" maxlength="13" placeholder="010-0000-0000"') + fld('email', '이메일', I.email, 'type="email" maxlength="80" placeholder="자주 확인하시는 주소"') + '</div></section>' +
+      '<section class="sec"><h2><i>2</i>강사 소개</h2><p class="lead">연수 계획서와 홍보물의 강사 소개에 써요.</p><div class="fld"><label for="i_bio">주요 약력 <small>6줄 이내, 한 줄에 하나씩</small></label><textarea id="i_bio" name="bio" maxlength="1200" placeholder="예: 2025 수업혁신사례연구대회 전국 1등급&#10;○○교육청 연구대회 컨설턴트">' + esc(I.bio) + '</textarea></div>' +
+      (H.files ? '<div class="fld"><label>프로필 사진 <small>선택 · 홍보 포스터용, 20MB까지</small></label><div class="photo"><span class="chip' + (I.photo ? ' ok' : '') + '" id="phst">' + (I.photo ? '사진 올림' : '아직 없음') + '</span><input type="file" id="i_photo" accept="image/*"></div></div>' : '') + '</section>' +
+      '<section class="sec"><h2><i>3</i>강의 날 참여 방법</h2><p class="lead">강의하시는 날마다 알려 주세요. 주차권은 강의실에 오시는 날만 준비해 드려요. 아직 모르시면 미정으로 두셔도 돼요.</p>' +
+      days.map(function (x) {
+        var a = (I.attend || {})[x.date] || { mode: '미정' };
+        return '<div class="aday" data-d="' + esc(x.date) + '"><div><b><span class="term">' + esc(x.term) + '</span>' + esc(md(x.date)) + '(' + esc(x.dow) + ')</b><small>' + esc(x.lecs.join(' / ') || '3일 내내 참석') + '</small></div><div class="seg three">' +
+          ['대면', '원격', '미정'].map(function (m) { return '<button type="button" class="' + (a.mode === m ? 'on yes' : '') + '" data-m="' + m + '">' + { '대면': '강의실에서', '원격': '원격(Zoom)', '미정': '미정' }[m] + '</button>'; }).join('') + '</div>' +
+          '<label class="ck sm"' + (a.mode === '대면' ? '' : ' hidden') + '><input type="checkbox"' + (a.park ? ' checked' : '') + '><span>주차권 필요</span></label></div>';
+      }).join('') + '</section>' +
+      '<section class="sec"><h2><i class="pk">4</i>강사비 지급 정보</h2><p class="lead">강사비 지급과 원천징수 신고에만 써요. 운영 책임자만 보는 비공개 파일에 저장되고, 저장한 뒤에는 이 화면에도 다시 보이지 않아요.</p><div class="grid2">' +
+      fld('rrn', '주민등록번호', '', 'inputmode="numeric" maxlength="14" autocomplete="off" placeholder="' + (I.hasRrn ? '입력 완료 · 바꿀 때만 다시 입력' : '숫자 13자리') + '"', I.hasRrn ? '<em class="okt">입력 완료</em>' : '') +
+      fld('holder', '예금주', I.holder || D.me, 'maxlength="20"') +
+      fld('bank', '은행', I.bank, 'maxlength="20" placeholder="예: 신한은행"') +
+      fld('acct', '계좌번호', '', 'inputmode="numeric" maxlength="30" autocomplete="off" placeholder="' + (I.hasAcct ? '입력 완료(끝자리 ' + esc(I.acctTail) + ') · 바꿀 때만 다시 입력' : '숫자와 - 만') + '"', I.hasAcct ? '<em class="okt">입력 완료</em>' : '') + '</div>' +
+      '<p class="hint">지금 바로 넣기 어려우면 비워 두고 저장하셔도 돼요. 연수가 끝나기 전까지만 넣어 주세요.</p></section>' +
+      '<section class="sec"><h2><i>5</i>확인</h2><div class="fld"><label for="i_memo">운영팀에 전할 말 <small>선택</small></label><input id="i_memo" name="memo" maxlength="300" value="' + esc(I.memo) + '" placeholder="예: 소속이 3월에 바뀔 예정입니다."></div>' +
+      '<div class="agree"><b>개인정보 수집·이용 동의</b><p>· 항목: 성명, 소속, 직위, 생년월일, 연락처, 이메일, 약력, 사진, 주민등록번호, 계좌번호<br>· 목적: 강사 위촉 공문 작성, 연수 안내·홍보물의 강사 소개, 강사비 지급과 원천징수 신고<br>· 보관: 연수 정산이 끝날 때까지 보관하고, 법에 따라 보관해야 하는 자료 외에는 지워요.<br>· 동의하지 않으실 수 있지만, 그러면 위촉과 강사비 지급이 어려워요.</p>' +
+      '<label class="ck"><input type="checkbox" name="agree"' + (I.agreed ? ' checked' : '') + '><span>위 내용을 확인했고 동의합니다.</span></label></div>' +
+      '<div class="frow"><button type="submit" class="btn">' + (I.at ? '고친 내용 저장하기' : '저장하기') + '</button></div></section></form>';
+    $('#view').innerHTML = h;
+    var f = $('#inf');
+    $$('.aday', f).forEach(function (el) {
+      $$('.seg button', el).forEach(function (b) { b.onclick = function () { $$('.seg button', el).forEach(function (x) { x.className = x === b ? 'on yes' : ''; }); $('.ck', el).hidden = b.dataset.m !== '대면'; }; });
+    });
+    var ph = $('#i_photo');
+    if (ph) ph.onchange = function () {
+      var file = ph.files[0], st = $('#phst'); if (!file) return;
+      ph.disabled = true; st.className = 'chip';
+      upload(file, { key: load().key, kind: 'photo' }, function (p) { st.textContent = '올리는 중 ' + Math.round(p * 100) + '%'; }).then(function (r) { H.info.photo = true; st.textContent = '사진 올림'; st.className = 'chip ok'; ph.disabled = false; toast('사진을 올렸어요.'); })
+        .catch(function (e) { ph.disabled = false; st.textContent = I.photo ? '사진 올림' : '아직 없음'; toast((e && e.message !== 'busy' && e.message) || '사진을 올리지 못했어요.', 4500); });
+    };
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      var v = function (n) { return f.elements[n].value.trim(); }, attend = {};
+      $$('.aday', f).forEach(function (el) { var on = $('.seg .on', el); attend[el.dataset.d] = { mode: on ? on.dataset.m : '미정', park: $('.ck input', el).checked }; });
+      var d = { key: load().key, org: v('org'), pos: v('pos'), birth: v('birth').replace(/\D/g, ''), phone: v('phone'), email: v('email'), bio: f.elements.bio.value.trim(), attend: attend, rrn: v('rrn').replace(/\D/g, ''), bank: v('bank'), acct: v('acct'), holder: v('holder'), memo: v('memo'), agree: f.elements.agree.checked };
+      var need = !d.org ? 'org' : d.birth.length !== 8 ? 'birth' : !d.phone ? 'phone' : !d.email ? 'email' : '';
+      if (need) { toast({ org: '소속을 지역명까지 적어 주세요.', birth: '생년월일을 8자리로 적어 주세요.', phone: '연락처를 적어 주세요.', email: '이메일을 적어 주세요.' }[need]); return f.elements[need].focus(); }
+      if (d.bio.split('\n').length > 6) return toast('약력은 6줄 이내로 적어 주세요.');
+      if (d.rrn && d.rrn.length !== 13) { toast('주민등록번호 13자리를 확인해 주세요.'); return f.elements.rrn.focus(); }
+      if (d.acct && !d.bank) { toast('은행 이름을 넣어 주세요.'); return f.elements.bank.focus(); }
+      if (!d.agree) return toast('개인정보 수집·이용에 동의해 주세요.');
+      var btn = $('button[type=submit]', f); btn.disabled = true;
+      api('teacherInfoSave', d).then(function (r) {
+        if (!r.ok) { btn.disabled = false; return toast(r.error || '저장하지 못했어요.', 4500); }
+        H = r; drawInfo(); drawTabs(); toast('저장했어요. 고맙습니다 : )', 3500); window.scrollTo({ top: 0, behavior: 'smooth' });
+      }).catch(function () { btn.disabled = false; toast('지금 연결이 원활하지 않아요. 잠시 뒤 다시 눌러 주세요.', 4500); });
+    };
+  }
+
   // ───────── 미리보기(예시 데이터) ─────────
-  var DEMO_DB = null;
+  var DEMO_HUB = null;
+  function demoHub(action, d) {
+    if (!DEMO_HUB) DEMO_HUB = { ok: true, files: true, info: { org: '', pos: '', phone: '', email: '', birth: '', bio: '', memo: '', attend: {}, photo: false, hasRrn: false, hasAcct: false, bank: '', holder: '', acctTail: '', agreed: false, at: '' },
+      notices: [{ id: 2, date: '2026-12-01', cat: '안내', title: '강사 페이지에서 해 주실 일 3가지', body: '① 일정 조율: 내 강의 시간이 가능한지 알려 주세요.\n② 내 정보: 위촉 공문과 강사비 지급에 필요한 정보를 넣어 주세요.\n③ 강의자료: 강의 초안 → 강의안 → 참고자료 순서로 올려 주세요.', pin: true },
+        { id: 3, date: '2026-12-01', cat: '강의 준비', title: '강의 구성에서 꼭 지켜 주실 것', body: '· 강의마다 5~10분은 연수생과 주고받는 시간을 넣어 주세요.\n· 앞뒤 강의와 이어지는 말을 넣어 주세요.', pin: false },
+        { id: 4, date: '2026-12-01', cat: '참고자료', title: '2026 킥오프 회의록 (이름 가림)', body: '1. 회의 개요\n* 일시: 2026년 1월 6일(화) 17:13\n* 참석자: 박○○ 교수님, 김○○, 박○○ …', pin: false }],
+      mats: [], shared: [{ id: 1, at: '2026-12-20 21:10', who: '이대형', stage: '초안', lec: '디지털교육연구대회의 실제', title: '디지털교육연구대회의 실제 초안', kind: '파일', link: 'https://example.com', desc: '', open: false, pages: 9 }] };
+    var h = DEMO_HUB, at = '2026-12-22 20:15';
+    if (action === 'teacherFileStart') return Promise.resolve({ ok: true, up: 'demo', chunk: 262144 });
+    if (action === 'teacherFileChunk' && d._meta && d._meta.kind === 'photo') h.info.photo = true;
+    if (action === 'teacherMatAdd' || (action === 'teacherFileChunk' && d._meta && d._meta.stage)) { var m = d._meta || d; h.mats.push({ id: Date.now(), at: at, who: D.me, stage: m.stage, lec: m.lec, title: m.title, kind: d._meta ? '파일' : '링크', link: m.link || 'https://example.com', desc: m.desc, open: m.open, pages: m.pages }); }
+    if (action === 'teacherMatDel') h.mats = h.mats.filter(function (m) { return m.id !== d.id; });
+    if (action === 'teacherInfoSave') h.info = { org: d.org, pos: d.pos, phone: d.phone, email: d.email, birth: d.birth, bio: d.bio, memo: d.memo, attend: d.attend, photo: h.info.photo, hasRrn: h.info.hasRrn || !!d.rrn, hasAcct: h.info.hasAcct || !!d.acct, bank: d.bank, holder: d.holder, acctTail: d.acct ? d.acct.replace(/\D/g, '').slice(-3) : h.info.acctTail, agreed: true, at: at };
+    var out = JSON.parse(JSON.stringify(h)); if (action === 'teacherFileChunk') out.done = true;
+    return new Promise(function (res) { setTimeout(function () { res(out); }, action === 'teacherFileChunk' ? 500 : 60); });
+  }
+  var DEMO_DB = null, DEMO_META = null;
   function demoApi(action, d) {
+    if (action === 'teacherFileStart') DEMO_META = d;
+    if (action === 'teacherFileChunk') d._meta = DEMO_META;
+    if (/^teacher(Hub|Info|Mat|File)/.test(action)) return demoHub(action, d);
     if (!DEMO_DB) {
       var H = [2, 3, 2, 2, 1, 2, 2, 1], N = ['박성춘', '이대형', '변은정', '한세웅', '김햇살', '방정은', '이영균', '박성춘'];
       var T = ['교사 주도 현장 연구의 가치와 연구윤리', '디지털교육연구대회의 실제', '수업혁신사례연구대회의 실제(초등)', '수업혁신사례연구대회의 실제(중등)', '[실습] 현장 맞춤 연구 주제 선정', '인성교육실천사례연구대회의 실제', '수업 영상 촬영 및 편집 방법(영상·방송연구대회)', '연구하는 교사되기 로드맵(종합 질의응답)'];
@@ -326,8 +534,9 @@
   }
 
   // ───────── 시작 ─────────
-  $('#logout').onclick = function () { save(null); var b = $('.bar'); if (b) b.remove(); D = null; history.replaceState(null, '', location.pathname + location.search); renderLogin(); };
+  $('#logout').onclick = function () { save(null); var b = $('.bar'); if (b) b.remove(); D = null; H = null; TAB = 'sched'; history.replaceState(null, '', location.pathname + location.search); renderLogin(); };
   window.addEventListener('beforeunload', function (e) { if (UI && UI.dirty && D && D.state !== 'final') { e.preventDefault(); e.returnValue = ''; } });
+  var ht = (location.hash.match(/[#&]t=(mat|notice|info)/) || [])[1]; if (ht) TAB = ht;
   var hk = (location.hash.match(/[#&]k=([^&]+)/) || [])[1], saved = load();
   if (hk) { history.replaceState(null, '', location.pathname + location.search); enter({ key: decodeURIComponent(hk) }); }
   else if (DEMO) enter({ key: 'demo' });

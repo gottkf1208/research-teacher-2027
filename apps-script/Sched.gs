@@ -98,6 +98,7 @@ function scMine_(base, name) { return base.lecs.filter(function (l) { return l.n
 
 // ───────────────────────── 강사 페이지 (공개 API) ─────────────────────────
 function teacherApi_(action, d) {
+  if (/^teacher(Hub|Info|Mat|File)/.test(action)) return teacherHub_(action, d);   // 강의자료 · 공지 · 내 정보 (Teacher.gs)
   var cache = CacheService.getScriptCache(), fails = Number(cache.get('scFail') || 0);
   if (fails > 40) return { ok: false, error: '잠시 뒤에 다시 시도해 주세요.' };
   var lock = LockService.getScriptLock();
