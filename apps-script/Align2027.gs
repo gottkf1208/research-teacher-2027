@@ -93,3 +93,33 @@ function align2027v2b() {
   Logger.log(out);
   return out;
 }
+
+// ══════════ 2기를 2.15~17 → 2.2(화)~2.4(목)로 옮기는 일회용 함수 (12/1 밤) ══════════
+// align2027v3scan: 바꾸지 않고 현황만 본다. 결과는 스크립트 속성 ALIGN_V3_LOG
+function align2027v3scan() {
+  var ss = SpreadsheetApp.getActive(), out = [];
+  var st = scAll_();
+  out.push('기준안 2기: ' + JSON.stringify((st.base || {}).arr && st.base.arr['2기']) + ' / days ' + JSON.stringify((st.base || {}).days && st.base.days['2기']) + ' / final ' + (st.final ? 'Y' : 'N') + ' / due ' + (st.due || ''));
+  ((st.base || {}).lecs || []).filter(function (l) { return l.term === '2기'; }).forEach(function (l) { out.push('  ' + l.id + ' ' + l.who + ' | ' + l.title + ' | ' + l.hours + 'h' + (l.all ? ' (all)' : '')); });
+  scPeople_().forEach(function (p) {
+    var r = p.resp || {};
+    out.push('응답 ' + p.name + (p.pm ? '(PM)' : '') + ': at=' + (p.at || '') + ' items=' + Object.keys(r.items || {}).map(function (k) { return k + (r.items[k].ok === false ? 'X' : 'O'); }).join(',') + ' avail=' + Object.keys(r.avail || {}).join(',') + ' assist=' + (r.assist || []).join(',') + ' replies=' + Object.keys(r.replies || {}).length);
+  });
+  var skip = ['신청자', '이수정보', '셀프신청', '출석', '강사정보', '강사조율', '입금', '메일기록', '양식파일', '조율기록'];
+  var re = /2027-02-1[0-9]|2027-02-2[0-6]|2027\.\s?0?2\.\s?(?:1[0-9]|2[0-6])|(?:^|[^\d.])0?2[.\/]\s?(?:1[0-9]|2[0-6])(?!\d)|2월\s?(?:1[0-9]|2[0-6])일|~\s?(?:1[5-9])일|D[-+]\d+/;
+  ss.getSheets().forEach(function (sh) {
+    var name = sh.getName(); if (skip.indexOf(name) >= 0 || sh.getLastRow() < 2) return;
+    if (name === '업무표' || name === '일정표') return;
+    var v = sh.getDataRange().getDisplayValues(), n = 0;
+    for (var r = 1; r < v.length; r++) for (var c = 0; c < v[r].length; c++) {
+      var s = v[r][c], m = re.exec(s); if (!m || /^D[-+]/.test(m[0])) continue;
+      if (++n > 40) continue;
+      out.push(name + ' ' + (r + 1) + '행 [' + String(v[0][c]).slice(0, 8) + '|' + String(v[r][0]).slice(0, 14) + '] …' + s.slice(Math.max(0, m.index - 30), m.index + 40).replace(/\n/g, ' ') + '…');
+    }
+    if (n > 40) out.push(name + ' 그 밖에 ' + (n - 40) + '칸 더');
+  });
+  var txt = out.join('\n');
+  PropertiesService.getScriptProperties().setProperty('ALIGN_V3_LOG', txt.slice(0, 8900));
+  Logger.log(txt);
+  return txt;
+}
