@@ -139,7 +139,7 @@ function align2027v3() {
   var ss = SpreadsheetApp.getActive(), log = [], st0 = scAll_();
   var d0 = st0.base && st0.base.days && st0.base.days['2기'] && st0.base.days['2기'][0].date;
   if (d0 !== '2027-02-15') { var msg = '2기 첫날이 ' + d0 + '라서 아무것도 하지 않았어요.'; Logger.log(msg); return msg; }
-  var fresh = function () { try { if (typeof MEMO_ !== 'undefined') MEMO_ = {}; } catch (e) {} SpreadsheetApp.flush(); };
+  var fresh = function () { try { if (typeof MEMO_ !== 'undefined') MEMO_ = null; } catch (e) {} SpreadsheetApp.flush(); };
   var pick = function (base) {   // 새 순서대로 2기 강의 id를 고른다. 하나라도 못 찾으면 멈춘다
     var L2 = base.lecs.filter(function (l) { return l.term === '2기'; }), used = {};
     var out = ALIGN_V3.order.map(function (day) {
