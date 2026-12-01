@@ -276,7 +276,13 @@
       '<div><b>STEP 1</b><strong>연수원 신청·입금</strong>교육연수원 홈페이지에서 신청(1기 12.7.~12.18. / 2기 12.21.~12.31.), 확정 문자를 받은 뒤 마감일(1기 12.23. / 2기 1.5.)까지 입금</div>' +
       '<div><b>STEP 2</b><strong>이수정보 입력</strong>이 사이트에서 마감 전까지 입력</div>' +
       '<div><b>STEP 3</b><strong>연수 참여·이수</strong>Zoom 출석 80% 이상 → 이수증·나이스 등재(연수원)</div>' +
-      '</div><div class="box" style="margin-bottom:16px;border-left:4px solid var(--danger)"><b style="color:var(--danger)">2027년에는 기수 변경을 받지 않습니다.</b><br><span class="note">신청한 기수 그대로 참여해 주세요. 다른 기수 날짜로 대신 듣는 것도 안 돼요. 참여가 어려우면 연수 시작 전날까지 Q&A·환불 > 환불 요청으로 취소해 주세요.</span></div><div class="box note">신청 접수, 이수증 발급, 나이스 등재는 교육연수원에서 처리해요. 현금영수증 번호와 이수정보는 이 사이트의 셀프 서비스에서, 취소와 환불은 환불 요청 게시판에서 접수해 주세요. 소속 학교 수강 협조 공문은 발급하지 않아요.</div></div>';
+      '</div><h3 class="sec">꼭 확인해 주세요</h3><table class="info-table">' +
+      row('기수 변경', '2027년에는 기수 변경을 받지 않습니다. 신청한 기수 그대로 참여해 주세요. 다른 기수 날짜로 대신 듣는 것도 안 돼요.') +
+      row('취소·환불', '참여가 어려우면 연수 시작 전날까지 Q&A·환불 > 환불 요청으로 취소해 주세요.') +
+      row('연수원 처리', '신청 접수, 이수증 발급, 나이스 등재는 교육연수원에서 처리해요.') +
+      row('이 사이트', '현금영수증 번호와 이수정보는 셀프 서비스에서 입력해요.') +
+      row('협조 공문', '소속 학교 수강 협조 공문은 발급하지 않아요.') +
+      '</table></div>';
   }
   function infoDue() {
     if (C.deadlines.info) return C.deadlines.info;
@@ -389,7 +395,7 @@
     var termOpts = C.terms.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
     v.innerHTML = '<div class="narrow">' +
       (C.deadlines.request ? '<p class="note" style="text-align:right">셀프 신청 마감 : <b style="color:var(--danger)">' + esc(C.deadlines.request) + '</b></p>' : '') +
-      '<div class="box" style="margin-bottom:24px;border-left:4px solid var(--danger)"><b style="color:var(--danger)">수강 취소는 여기가 아니라 <a href="#/refund" style="text-decoration:underline">환불 요청</a>에서 받아요.</b> <span class="note">기수 변경은 받지 않아요. 여기서는 현금영수증 번호 수정과 기타 문의만 접수해요.</span></div>' +
+      '<p class="note" style="margin:0 0 24px">수강 취소는 <a href="#/refund" style="color:var(--pink-deep);font-weight:700;text-decoration:underline">환불 요청</a>에서 받아요. 기수 변경은 받지 않아요. 여기서는 현금영수증 번호 수정과 기타 문의만 접수해요.</p>' +
       '<form class="form" id="reqForm" novalidate>' +
       field('신청 유형', true, '<div class="radios">' + ['현금영수증 수정', '기타 문의'].map(function (t, i) {
         return '<label><input type="radio" name="type" value="' + t + '"' + (i === 0 ? ' checked' : '') + '>' + t + '</label>';
@@ -432,8 +438,8 @@
   function renderInfo(v) {
     var termOpts = C.terms.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
     v.innerHTML = '<div class="narrow">' +
-      '<div class="box" style="margin-bottom:28px"><b style="color:var(--navy)">이수증과 나이스 연수 이력에 그대로 들어가는 정보예요.</b><br><span class="note">생년월일, 나이스 개인번호, 소속 학교, 소속 교육청이 맞는지 꼭 본인이 직접 확인해 주세요. 정확히 적지 않아 이수 등재에 문제가 생기면 본인 책임이 될 수 있어요. 잘못 넣었다면 같은 이름·휴대폰으로 다시 제출하면 최신 내용으로 바뀌어요.' +
-      ' 마감 <b style="color:var(--danger)">' + esc(infoDue()) + '</b>' + '</span></div>' +
+      '<div class="box" style="margin-bottom:28px"><b style="color:var(--navy)">이수증과 나이스 연수 이력에 그대로 들어가는 정보예요.</b><span class="note" style="display:block;word-break:keep-all;line-height:1.75;margin-top:6px">생년월일, 나이스 개인번호, 소속 학교, 소속 교육청이 맞는지 꼭 본인이 직접 확인해 주세요.<br>정확히 적지 않아 이수 등재에 문제가 생기면 본인 책임이 될 수 있어요.<br>잘못 넣었다면 같은 이름·휴대폰으로 다시 제출하면 최신 내용으로 바뀌어요.' +
+      '<span style="display:block;margin-top:8px">마감 <b style="color:var(--danger)">' + esc(infoDue()) + '</b></span>' + '</span></div>' +
       '<form class="form" id="infoForm" novalidate>' +
       field('수강 기수', true, '<select name="term"><option value="">선택</option>' + termOpts + '</select>', 'term') +
       field('성명', true, '<input type="text" name="name" autocomplete="name" placeholder="홍길동">', 'name', '띄어쓰기 없이 실명으로 입력해 주세요.') +
@@ -948,16 +954,22 @@
   var BOT_STOP = '요나있수어해게는은이가을를에도할하좀돼되고면데서와과의로까지어떻게뭐예언제디서받보싶';
   function botGrams(s) { var n = botNorm(s), g = {}; for (var i = 0; i < n.length - 1; i++) { var k = n.substr(i, 2); if (BOT_SB.indexOf(k) < 0) g[k] = 1; } return g; }
   function botSylls(s) { var g = {}; botNorm(s).split('').forEach(function (c) { if (BOT_STOP.indexOf(c) < 0) g[c] = 1; }); return g; }
-  function botSearch(q) {
+  // 질문 끝의 부탁·물음 말투는 걷어 내고, 어느 질문에나 붙는 낱말은 키워드 가산점을 주지 않는다 (카카오 챗봇 cloudflare/worker.js kkSearch와 같은 방식)
+  var BOT_ASK = /(좀\s*)?(알려\s*주(세요|실\s*수\s*있(나요|을까요))|알려\s*줘요?|알고\s*싶(어요|습니다)|궁금(해요|합니다)|문의\s*(드려요|드립니다|합니다)|부탁\s*(드려요|드립니다)|해\s*주세요|주세요|인가요|일까요|(할|될)\s*수\s*있(나요|을까요)|가능(한가요|할까요|해요)|뭐예요|뭔가요)/g;
+  var BOT_GENERIC = '어디 언제 어떻게 방법 확인 안 못 다른 또 꼭 시간 번호 이름 했는데 어디서 연수'.split(' ');
+  function botSearch(q0) {
+    var q = String(q0 || '').replace(BOT_ASK, ' ');
     var qg = Object.keys(botGrams(q)), qs = Object.keys(botSylls(q)), qn = botNorm(q);
     if (!qg.length && !qs.length) return [];
     return (C.faq || []).map(function (f) {
       var t = f.q + ' ' + (f.kw || '') + ' ' + f.cat, tg = botGrams(t), ts = botSylls(t), ag = botGrams(f.a), h = 0, ah = 0, sh = 0;
       qg.forEach(function (k) { if (tg[k]) h++; else if (ag[k]) ah++; });
       qs.forEach(function (c) { if (ts[c]) sh++; });
-      var kwb = String(f.kw || '').split(/\s+/).filter(function (k) { return k.length > 1 && qn.indexOf(botNorm(k)) >= 0; }).length;
-      return { f: f, s: (qg.length ? (h + 0.25 * ah) / qg.length : 0) * 0.6 + (qs.length ? sh / qs.length : 0) * 0.4 + 0.3 * kwb };
-    }).filter(function (x) { return x.s >= 0.5; }).sort(function (a, b) { return b.s - a.s; });
+      var hits = String(f.kw || '').split(/\s+/).filter(function (k) { return k.length > 1 && BOT_GENERIC.indexOf(k) < 0 && qn.indexOf(botNorm(k)) >= 0; });
+      hits = hits.filter(function (k) { return !hits.some(function (o) { return o !== k && o.indexOf(k) >= 0; }); });
+      var kwb = hits.reduce(function (n, k) { return n + (botNorm(k).length >= 4 ? 1.5 : 1); }, 0);
+      return { f: f, k: hits.length, s: (qg.length ? (h + 0.25 * ah) / qg.length : 0) * 0.6 + (qs.length ? sh / qs.length : 0) * 0.4 + 0.3 * kwb };
+    }).filter(function (x) { return x.s >= (x.k ? 0.5 : 0.72); }).sort(function (a, b) { return b.s - a.s; });
   }
   function botInit() {
     if ($('#qbotBtn')) return;

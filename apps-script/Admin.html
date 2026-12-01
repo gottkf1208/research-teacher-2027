@@ -415,7 +415,7 @@ function tsv(rows) { return rows.map(function (r) { return r.map(function (v) { 
 var TABS = {
   dash: renderDash, apps: function () { renderTable('신청자', '신청자 명단', '연수원 명단을 붙여넣어 가져오고, 한 줄씩 고칠 수 있어요.', ['기수', '성명', '연락처', '소속학교', '소속청', 'NEIS 번호', '생년월일', '입금일', '상태', '이수(Y/N)'], importBox); },
   docs: renderDocs, receipt: renderReceipt, pay: renderPay, assign: renderAssign, settle: renderSettle, report: renderReport, zoom: renderZoom, meet: renderMeet,
-  reqs: renderReqs, check: renderCheck, sms: renderSms, roster: renderRoster, attend: renderAttend, board: renderBoard, ops: renderOps, mail: renderMail, outbox: renderOutbox, mats: renderMats,
+  reqs: renderReqs, check: renderCheck, sms: renderSms, roster: renderRoster, attend: renderAttend, board: renderBoard, ops: renderOps, mail: renderMail, outbox: renderOutbox, mats: renderMats, kakao: renderKakao,
   notice: function () { renderTable('공지', '공지사항', '여기서 쓰면 연수생 사이트에 바로 보여요.', ['게시일', '제목', '상단고정(Y)', '공개(Y)']); },
   faq: function () { renderTable('FAQ', 'FAQ', '같은 문의가 두 번 오면 여기에 한 줄 추가하세요.', ['분류', '질문', '공개(Y)']); },
   sched: function () { renderTable('연수일정', '연수 일정', '날짜만 넣으면 요일은 자동이에요. 연수생 사이트 시간표에 바로 반영돼요.', ['기수', '날짜', '요일', '시작', '종료', '시간(h)', '내용', '강사']); },
@@ -431,7 +431,7 @@ var GROUPS = [
   { id: 'today', t: '오늘', tabs: [['dash', '지금 할 일'], ['ops', '업무표 · D-day'], ['assign', '일정표 · 강사 배정'], ['meet', '회의']] },
   { id: 'people', t: '수강생', tabs: [['apps', '신청자 명단'], ['pay', '입금 대조'], ['reqs', '셀프신청'], ['check', '이수정보 점검']] },
   { id: 'attend', t: '출결 · 이수', tabs: [['attend', '출결 · 이수 판정'], ['zoom', 'Zoom 기록 대조'], ['roster', '이수생관리부'], ['report', '결과 통계']] },
-  { id: 'talk', t: '소통', tabs: [['board', '게시판'], ['mail', '연수원 메일 전송기'], ['sms', '문자나라'], ['outbox', '수강생 메일 대기함'], ['notice', '공지'], ['faq', 'FAQ'], ['mats', '연수자료'], ['tnotice', '강사 공지'], ['tmats', '강사 자료']] },
+  { id: 'talk', t: '소통', tabs: [['board', '게시판'], ['kakao', '카카오 채널'], ['mail', '연수원 메일 전송기'], ['sms', '문자나라'], ['outbox', '수강생 메일 대기함'], ['notice', '공지'], ['faq', 'FAQ'], ['mats', '연수자료'], ['tnotice', '강사 공지'], ['tmats', '강사 자료']] },
   { id: 'docs', t: '문서', tabs: [['docs', '공문 · 계약서'], ['receipt', '납입증명서 · 현금영수증'], ['settle', '정산'], ['tdoc', '강사 자료']] },
   { id: 'set', t: '설정', tabs: [['settings', '설정'], ['sched', '연수 일정'], ['tsched', '강사 일정'], ['tinfo', '강사 정보'], ['logs', '문자 기록']] }
 ];
@@ -463,7 +463,7 @@ function refreshBoot() {
     $('#ssLink').href = b.ssUrl; $('#siteLink').href = b.site || '#';
     DUPS = b.dups || {};
     var bp = (b.board || {});
-    CNT.reqs = b.pending; CNT.check = b.issues; CNT.outbox = b.outbox || 0; CNT.mats = b.materialsPending || 0; CNT.board = (bp.qna || 0) + (bp.refund || 0);
+    CNT.reqs = b.pending; CNT.check = b.issues; CNT.outbox = b.outbox || 0; CNT.mats = b.materialsPending || 0; CNT.kakao = b.kakao || 0; CNT.board = (bp.qna || 0) + (bp.refund || 0);
     drawNav();
     return b;
   });
@@ -979,6 +979,49 @@ function renderMats() {
     $('#mCopy').onclick = function () {
       copy('[연구하는 교사되기 2027] 강의 자료 올리기 안내\n\n아래 주소에서 자료 링크를 올려 주세요. 운영팀 확인 후 수강생에게만 공개돼요.\n' + site + '/#/materials?upload=1\n강사용 코드: ' + code + '\n\n· 구글 슬라이드/드라이브는 공유를 \'링크가 있는 모든 사용자(뷰어)\'로 바꿔 주세요.\n· 공개를 원하지 않는 자료는 올리지 않으셔도 돼요.').then(function () { toast('안내 문구를 복사했어요'); });
     };
+  });
+}
+
+// ───── 카카오톡 채널 ─────
+var KK_UI = { filter: 'miss' };
+function kkTime(ts) { var d = new Date(ts + 9 * 3600e3), z = function (n) { return ('0' + n).slice(-2); }; return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + ' ' + z(d.getUTCHours()) + ':' + z(d.getUTCMinutes()); }
+function renderKakao(p) {
+  run('kakao', p || {}).then(function (t) {
+    CNT.kakao = t.open || 0; drawNav();
+    var rows = t.rows || [], list = rows.filter(function (r) { return KK_UI.filter === 'all' || (!r.hit && !r.done); });
+    var chan = t.channel || 'https://center-pf.kakao.com/';
+    $('#main').innerHTML = '<h2>카카오 채널</h2><p class="sub">채널로 온 질문은 쿼카 챗봇이 <b>FAQ 내용 그대로</b> 바로 답해요. FAQ에 없는 질문은 지어내지 않고 Q&A 게시판을 안내한 뒤 여기에 남겨요. <b>FAQ에 추가</b>하면 다음부터 자동으로 답해요.</p>' +
+      '<div class="toolbar"><div class="seg" id="kFil"><button data-f="miss" class="' + (KK_UI.filter === 'miss' ? 'on' : '') + '">답 못 한 질문 ' + (t.open || 0) + '</button><button data-f="all" class="' + (KK_UI.filter === 'all' ? 'on' : '') + '">전체 ' + (t.total || 0) + '</button></div><span class="grow"></span>' +
+      '<a class="btn line sm" href="' + esc(chan) + '" target="_blank" rel="noopener">채널 관리자센터에서 직접 답하기</a></div>' +
+      (list.length ? list.map(function (r) {
+        return '<div class="post" data-id="' + r.id + '"><div class="h">' + (r.hit ? '<span class="badge b-navy">자동 답변</span>' : r.done ? '<span class="badge b-gray">확인함</span>' : '<span class="badge b-red">답 못 함</span>') +
+          '<span class="muted">' + kkTime(r.ts) + (r.u ? ' · 보낸 사람 ' + esc(r.u) : '') + '</span></div>' +
+          '<div class="c" style="font-weight:800">' + esc(r.q) + '</div>' +
+          (r.hit ? '<div class="muted" style="margin-top:6px">답한 FAQ: ' + esc(r.hit) + '</div>' :
+            '<div class="toolbar" style="margin:10px 0 0"><button class="btn navy sm" data-faq>FAQ에 추가</button>' + (r.done ? '<button class="btn line sm" data-undo>다시 열기</button>' : '<button class="btn line sm" data-ok>확인함</button>') + '</div>') + '</div>';
+      }).join('') : '<div class="card empty">' + (KK_UI.filter === 'miss' ? '답하지 못한 질문이 없어요 : )' : '아직 들어온 질문이 없어요.') + '</div>') +
+      '<p class="muted" style="margin-top:16px">카카오 정책상 채널 1:1 채팅을 이 사이트에서 직접 읽거나 보낼 수는 없어요. 사람이 직접 답해야 할 때는 채널 관리자센터(또는 카카오톡 채널 관리자 앱)의 채팅에서 답해 주세요. 보낸 사람 표시는 같은 분의 질문을 묶어 보기 위한 임의 값이에요.</p>';
+    $$('#kFil button').forEach(function (b) { b.onclick = function () { KK_UI.filter = b.dataset.f; renderKakao(); }; });
+    $$('#main .post').forEach(function (el) {
+      var id = +el.dataset.id, r = rows.filter(function (x) { return x.id === id; })[0];
+      if ($('[data-ok]', el)) $('[data-ok]', el).onclick = function () { renderKakao({ done: [id] }); };
+      if ($('[data-undo]', el)) $('[data-undo]', el).onclick = function () { renderKakao({ done: [id], undo: true }); };
+      if ($('[data-faq]', el)) $('[data-faq]', el).onclick = function () {
+        var box = document.createElement('div'); box.style.cssText = 'display:grid;gap:8px;margin-top:12px';
+        var fi = 'width:100%;box-sizing:border-box';
+        box.innerHTML = '<label class="muted">질문 (FAQ에 보일 문장으로 다듬어 주세요)<input type="text" data-q style="' + fi + '" value="' + esc(r.q) + '"></label>' +
+          '<label class="muted">답변<textarea data-a rows="4" style="' + fi + '"></textarea></label>' +
+          '<div style="display:grid;grid-template-columns:1fr 2fr;gap:8px"><label class="muted">분류<input type="text" data-cat style="' + fi + '" value="기타"></label><label class="muted">키워드 (띄어쓰기로 구분, 선택)<input type="text" data-kw style="' + fi + '"></label></div>' +
+          '<div><button class="btn navy sm" data-go>FAQ에 저장</button></div>';
+        var bar = this.closest('.toolbar'); bar.parentNode.insertBefore(box, bar); bar.style.display = 'none';
+        $('[data-go]', box).onclick = function () {
+          var d = { id: id, q: $('[data-q]', box).value, a: $('[data-a]', box).value, cat: $('[data-cat]', box).value, kw: $('[data-kw]', box).value };
+          if (!d.q.trim() || !d.a.trim()) return toast('질문과 답변을 모두 적어 주세요.');
+          this.disabled = true;
+          run('kakaoFaq', d).then(function () { toast('FAQ에 추가했어요. 1분쯤 뒤부터 챗봇이 이 답을 써요.', 4000); renderKakao(); });
+        };
+      };
+    });
   });
 }
 
@@ -1889,6 +1932,8 @@ function renderMeet() {
 function MOCK(a, p) {
   var names = ['김하늘', '이도윤', '박서연', '최지우', '정민준', '강예린', '조현우', '윤서아', '장도현', '임채원', '한지민', '오세훈'];
   var people = names.map(function (n, i) { return { name: n, phone: '010-1234-' + (1000 + i), term: i % 2 ? '2기' : '1기', state: i === 5 ? '대기' : i === 9 ? '취소' : '신청', paid: i % 4 !== 0, issue: i % 3 === 0 ? 'NEIS 번호 형식' : '', done: true }; });
+  if (a === 'kakao') return { ok: true, total: 3, miss: 1, open: 1, channel: '', rows: [{ id: 3, ts: Date.now() - 6e5, u: 'a1b2c3', q: '주차는 어디에 하나요?', hit: '', s: 0, done: 0 }, { id: 2, ts: Date.now() - 36e5, u: 'd4e5f6', q: '환불은 언제 돼요?', hit: '환불은 언제 되나요?', s: 1.2, done: 0 }, { id: 1, ts: Date.now() - 72e5, u: 'a1b2c3', q: '기수 바꾸고 싶어요', hit: '기수를 바꿀 수 있나요?', s: 1.23, done: 0 }] };
+  if (a === 'kakaoFaq') return { ok: true };
   if (a === 'boot') return { dups: { '김하늘': [{ phone: '010-1234-1000', term: '1기', school: '예시초등학교' }, { phone: '010-5555-2222', term: '1기', school: '다른초등학교' }] }, board: { qna: 1, refund: 2 }, email: 'pm@example.com', terms: ['1기', '2기'], byTerm: { '1기': { 신청: 205, 대기: 3, 취소: 4 }, '2기': { 신청: 140, 대기: 0, 취소: 2 } }, pending: 3, issues: 14, total: 348, ssUrl: '#', site: 'https://snu27.dumokquoka.com', settings: { 사이트주소: 'https://snu27.dumokquoka.com', 이수정보마감: '2027-02-10', '연수기간_1기': '2027-02-15~2027-02-17', '연수기간_2기': '2027-02-04~2027-02-06', '줌링크_1기': 'https://zoom.us/j/000', 환불소요: '영업일 기준 2~3주' } };
   people[3].name = '김하늘'; people[3].phone = '010-5555-2222';
   var D = ['2027-02-15', '2027-02-16', '2027-02-17'];

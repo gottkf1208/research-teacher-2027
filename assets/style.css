@@ -294,9 +294,8 @@ h3.sec::before { content: ""; width: 6px; height: 22px; background: var(--navy);
 .refund-flow { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 12px 0 4px; }
 .refund-flow li { background: #fff; border: 1px solid var(--line); padding: 4px 12px; font-size: 14px; font-weight: 700; }
 .refund-flow li + li::before { content: '→'; margin-right: 8px; color: var(--gray-2); font-weight: 400; }
-.answer { background: var(--bg-soft); border-left: 4px solid var(--navy); padding: 18px 22px; margin-top: 16px; }
+.answer { background: var(--bg-soft); border-radius: 12px; padding: 18px 22px; margin-top: 16px; }
 .answer > div { margin-top: 8px; white-space: pre-wrap; }
-.answer.wait { border-left-color: var(--line-strong); }
 @media (max-width: 720px) {
   .att-actions { grid-template-columns: 1fr; }
   .att-steps li { font-size: 14px; padding: 12px 6px; }
@@ -867,3 +866,18 @@ h3.sec::before { background: var(--pink); }
 .pill.pill-teacher { margin-left: 10px; padding: 4px 13px; border: 0; border-radius: 999px; background: #fdeaf1; color: #c2255c; font-weight: 700; }
 .pill.pill-teacher i { color: #c2255c; }
 .pill.pill-teacher:hover { background: #fbd5e3; color: #a61e4d; }
+
+/* 카카오톡 채널 바로가기 */
+.pill.pill-kakao { margin-left: 10px; padding: 4px 13px; border: 0; border-radius: 999px; background: #fee500; color: #191600; font-weight: 700; }
+.pill.pill-kakao i { color: #191600; }
+.pill.pill-kakao:hover { background: #f5dc00; color: #191600; }
+.pill.pill-kakao + .pill.pill-teacher { margin-left: 6px; }
+.quickmenu a.qm-kakao { background: #fee500; color: #191600; font-weight: 700; }
+.quickmenu a.qm-kakao i { color: #191600; }
+.quickmenu a.qm-kakao:hover { background: #f5dc00; color: #191600; }
+@media (max-width: 640px) {
+  .util .right { min-width: 0; }
+  .util .pill { white-space: nowrap; padding: 0 8px; font-size: 12px; }
+  .util .pill.pill-kakao, .util .pill.pill-teacher { padding: 3px 9px; margin-left: 6px; }
+  .pill-kakao .k-more { display: none; }
+}
