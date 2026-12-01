@@ -440,9 +440,13 @@
     var fld = function (n, label, val, attr, hint) { return '<div class="fld"><label for="i_' + n + '">' + label + (hint ? ' <small>' + hint + '</small>' : '') + '</label><input id="i_' + n + '" name="' + n + '" value="' + esc(val || '') + '" ' + (attr || '') + '></div>'; };
     var h = '<form id="inf"><section class="sec"><h2><i>1</i>위촉 공문에 들어가는 정보</h2><p class="lead">연수원에 내는 강사 위촉 공문에 그대로 실려요. 정확하게 적어 주세요.' + (I.at ? ' <b class="saved">' + esc(I.at) + ' 제출</b>' : '') + '</p><div class="grid2">' +
       fld('name', '성명', D.me, 'readonly') + fld('pos', '직위', I.pos, 'maxlength="30" placeholder="예: 교사, 수석교사"') +
-      fld('org', '소속', I.org, 'maxlength="80" placeholder="예: 경기도 ○○시 ○○초등학교"', '지역명까지') + fld('birth', '생년월일', String(I.birth || '').replace(/\D/g, ''), 'inputmode="numeric" maxlength="8" placeholder="예: 19900101"', '8자리') +
+      fld('org', '현 근무교(소속)', I.org, 'maxlength="80" placeholder="예: 경기도 ○○시 ○○초등학교"', '지역명까지') + fld('birth', '생년월일', String(I.birth || '').replace(/\D/g, ''), 'inputmode="numeric" maxlength="8" placeholder="예: 19900101"', '8자리') +
       fld('phone', '연락처', I.phone, 'inputmode="tel" maxlength="13" placeholder="010-0000-0000"') + fld('email', '이메일', I.email, 'type="email" maxlength="80" placeholder="자주 확인하시는 주소"') + '</div></section>' +
-      '<section class="sec"><h2><i>2</i>강사 소개</h2><p class="lead">연수 계획서와 홍보물의 강사 소개에 써요.</p><div class="fld"><label for="i_bio">주요 약력 <small>6줄 이내, 한 줄에 하나씩</small></label><textarea id="i_bio" name="bio" maxlength="1200" placeholder="예: 2025 수업혁신사례연구대회 전국 1등급&#10;○○교육청 연구대회 컨설턴트">' + esc(I.bio) + '</textarea></div>' +
+      '<section class="sec"><h2><i>2</i>강사 소개</h2><p class="lead">연수 계획서와 홍보물, 위촉 공문의 강사 소개에 써요. 적어 주신 그대로 실리니 공개돼도 괜찮은 내용으로 적어 주세요.</p>' +
+      fld('degree', '학위', I.degree, 'maxlength="100" placeholder="예: ○○대학교 교육학 석사"', '선택 · 최종 학위와 전공') +
+      '<div class="fld"><label for="i_awards">연구 경력 · 입상 경력 <small>선택 · 한 줄에 하나씩</small></label><textarea id="i_awards" name="awards" maxlength="1500" placeholder="예: 2025 수업혁신사례연구대회 전국 1등급&#10;2024 디지털교육연구대회 ○○도 1등급">' + esc(I.awards) + '</textarea></div>' +
+      '<div class="fld"><label for="i_docbio">공문에 넣고 싶은 개인 이력 <small>선택 · 한 줄에 하나씩</small></label><textarea id="i_docbio" name="docbio" maxlength="1500" placeholder="예: ○○교육청 수업 컨설턴트(2023~)&#10;저서 「○○○」">' + esc(I.docbio) + '</textarea></div>' +
+      '<div class="fld"><label for="i_bio">주요 약력 <small>홍보물·계획서에 실을 대표 이력, 6줄 이내</small></label><textarea id="i_bio" name="bio" maxlength="1200" placeholder="예: 2025 수업혁신사례연구대회 전국 1등급&#10;○○교육청 연구대회 컨설턴트">' + esc(I.bio) + '</textarea></div>' +
       (H.files ? '<div class="fld"><label>프로필 사진 <small>선택 · 홍보 포스터용, 20MB까지</small></label><div class="photo"><span class="chip' + (I.photo ? ' ok' : '') + '" id="phst">' + (I.photo ? '사진 올림' : '아직 없음') + '</span><input type="file" id="i_photo" accept="image/*"></div></div>' : '') + '</section>' +
       '<section class="sec"><h2><i>3</i>강의 날 참여 방법</h2><p class="lead">강의하시는 날마다 알려 주세요. 주차권은 강의실에 오시는 날만 준비해 드려요. 아직 모르시면 미정으로 두셔도 돼요.</p>' +
       days.map(function (x) {
@@ -458,7 +462,7 @@
       fld('acct', '계좌번호', '', 'inputmode="numeric" maxlength="30" autocomplete="off" placeholder="' + (I.hasAcct ? '입력 완료(끝자리 ' + esc(I.acctTail) + ') · 바꿀 때만 다시 입력' : '숫자와 - 만') + '"', I.hasAcct ? '<em class="okt">입력 완료</em>' : '') + '</div>' +
       '<p class="hint">지금 바로 넣기 어려우면 비워 두고 저장하셔도 돼요. 연수가 끝나기 전까지만 넣어 주세요.</p></section>' +
       '<section class="sec"><h2><i>5</i>확인</h2><div class="fld"><label for="i_memo">운영팀에 전할 말 <small>선택</small></label><input id="i_memo" name="memo" maxlength="300" value="' + esc(I.memo) + '" placeholder="예: 소속이 3월에 바뀔 예정입니다."></div>' +
-      '<div class="agree"><b>개인정보 수집·이용 동의</b><p>· 항목: 성명, 소속, 직위, 생년월일, 연락처, 이메일, 약력, 사진, 주민등록번호, 계좌번호<br>· 목적: 강사 위촉 공문 작성, 연수 안내·홍보물의 강사 소개, 강사비 지급과 원천징수 신고<br>· 보관: 연수 정산이 끝날 때까지 보관하고, 법에 따라 보관해야 하는 자료 외에는 지워요.<br>· 동의하지 않으실 수 있지만, 그러면 위촉과 강사비 지급이 어려워요.</p>' +
+      '<div class="agree"><b>개인정보 수집·이용 동의</b><p>· 항목: 성명, 소속, 직위, 생년월일, 연락처, 이메일, 학위, 경력·이력, 약력, 사진, 주민등록번호, 계좌번호<br>· 목적: 강사 위촉 공문 작성, 연수 안내·홍보물의 강사 소개, 강사비 지급과 원천징수 신고<br>· 보관: 연수 정산이 끝날 때까지 보관하고, 법에 따라 보관해야 하는 자료 외에는 지워요.<br>· 동의하지 않으실 수 있지만, 그러면 위촉과 강사비 지급이 어려워요.</p>' +
       '<label class="ck"><input type="checkbox" name="agree"' + (I.agreed ? ' checked' : '') + '><span>위 내용을 확인했고 동의합니다.</span></label></div>' +
       '<div class="frow"><button type="submit" class="btn">' + (I.at ? '고친 내용 저장하기' : '저장하기') + '</button></div></section></form>';
     $('#view').innerHTML = h;
@@ -477,9 +481,9 @@
       e.preventDefault();
       var v = function (n) { return f.elements[n].value.trim(); }, attend = {};
       $$('.aday', f).forEach(function (el) { var on = $('.seg .on', el); attend[el.dataset.d] = { mode: on ? on.dataset.m : '미정', park: $('.ck input', el).checked }; });
-      var d = { key: load().key, org: v('org'), pos: v('pos'), birth: v('birth').replace(/\D/g, ''), phone: v('phone'), email: v('email'), bio: f.elements.bio.value.trim(), attend: attend, rrn: v('rrn').replace(/\D/g, ''), bank: v('bank'), acct: v('acct'), holder: v('holder'), memo: v('memo'), agree: f.elements.agree.checked };
+      var d = { key: load().key, org: v('org'), pos: v('pos'), birth: v('birth').replace(/\D/g, ''), phone: v('phone'), email: v('email'), bio: f.elements.bio.value.trim(), degree: v('degree'), awards: f.elements.awards.value.trim(), docbio: f.elements.docbio.value.trim(), attend: attend, rrn: v('rrn').replace(/\D/g, ''), bank: v('bank'), acct: v('acct'), holder: v('holder'), memo: v('memo'), agree: f.elements.agree.checked };
       var need = !d.org ? 'org' : d.birth.length !== 8 ? 'birth' : !d.phone ? 'phone' : !d.email ? 'email' : '';
-      if (need) { toast({ org: '소속을 지역명까지 적어 주세요.', birth: '생년월일을 8자리로 적어 주세요.', phone: '연락처를 적어 주세요.', email: '이메일을 적어 주세요.' }[need]); return f.elements[need].focus(); }
+      if (need) { toast({ org: '현 근무교(소속)를 지역명까지 적어 주세요.', birth: '생년월일을 8자리로 적어 주세요.', phone: '연락처를 적어 주세요.', email: '이메일을 적어 주세요.' }[need]); return f.elements[need].focus(); }
       if (d.bio.split('\n').length > 6) return toast('약력은 6줄 이내로 적어 주세요.');
       if (d.rrn && d.rrn.length !== 13) { toast('주민등록번호 13자리를 확인해 주세요.'); return f.elements.rrn.focus(); }
       if (d.acct && !d.bank) { toast('은행 이름을 넣어 주세요.'); return f.elements.bank.focus(); }

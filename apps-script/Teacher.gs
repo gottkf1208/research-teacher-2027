@@ -8,7 +8,7 @@
  *  · 파일 올리기는 TeacherFiles.gs 가 있을 때만 열린다(드라이브 권한이 필요해서 따로 둔다). 없으면 링크로만 받는다
  * Sched.gs 의 teacherApi_ 가 teacherHub·teacherInfo*·teacherMat*·teacherFile* 요청을 teacherHub_ 로 넘긴다.
  */
-var TC_INFO_EXTRA = ['약력', '참여·주차', '사진', '동의시각', '제출시각'];
+var TC_INFO_EXTRA = ['약력', '참여·주차', '사진', '동의시각', '제출시각', '학위', '연구·입상 경력', '공문용 이력'];
 var TC_STAGES = ['초안', '강의안', '참고자료'];
 
 // 처음 한 번 들어가는 공지. 2026 운영 시트 '강사확인' 탭과 킥오프 회의 내용을 2027에 맞게 옮긴 것
@@ -59,7 +59,7 @@ function tcInfo_(name) {
   var attend = {};
   g('참여·주차').split(' / ').forEach(function (x) { var m = x.match(/^(\d{4}-\d{2}-\d{2}):([^:]+)(:주차)?$/); if (m) attend[m[1]] = { mode: m[2], park: !!m[3] }; });
   var acct = g('계좌번호');
-  return { org: g('소속'), pos: g('직위'), phone: g('전화'), email: g('이메일'), birth: g('생년월일'), bio: g('약력'), memo: g('비고'), attend: attend, photo: !!g('사진'),
+  return { org: g('소속'), pos: g('직위'), phone: g('전화'), email: g('이메일'), birth: g('생년월일'), bio: g('약력'), degree: g('학위'), awards: g('연구·입상 경력'), docbio: g('공문용 이력'), memo: g('비고'), attend: attend, photo: !!g('사진'),
     hasRrn: !!g('주민등록번호'), hasAcct: !!acct, bank: g('은행'), holder: g('예금주'), acctTail: acct ? acct.replace(/\D/g, '').slice(-3) : '', agreed: !!g('동의시각'), at: g('제출시각') };
 }
 function tcInfoSave_(me, d) {
@@ -76,7 +76,7 @@ function tcInfoSave_(me, d) {
     if (/^\d{4}-\d{2}-\d{2}$/.test(k) && ['대면', '원격', '미정'].indexOf(mode) >= 0) attend.push(k + ':' + mode + (a.park && mode === '대면' ? ':주차' : ''));
   });
   var set = { '성명': me.name, '소속': org, '직위': clean_(d.pos).slice(0, 30), '전화': phone, '이메일': email, '생년월일': birth.slice(0, 4) + '.' + birth.slice(4, 6) + '.' + birth.slice(6),
-    '약력': String(d.bio || '').trim().slice(0, 1200), '참여·주차': attend.join(' / '), '비고': clean_(d.memo).slice(0, 300), '제출시각': now };
+    '약력': String(d.bio || '').trim().slice(0, 1200), '학위': clean_(d.degree).slice(0, 100), '연구·입상 경력': String(d.awards || '').trim().slice(0, 1500), '공문용 이력': String(d.docbio || '').trim().slice(0, 1500), '참여·주차': attend.join(' / '), '비고': clean_(d.memo).slice(0, 300), '제출시각': now };
   if (rrn) set['주민등록번호'] = rrn.slice(0, 6) + '-' + rrn.slice(6);
   if (acct) { set['은행'] = bank; set['계좌번호'] = acct; set['예금주'] = clean_(d.holder).slice(0, 20) || me.name; }
   var first = !(I.cur && I.cur[I.h.indexOf('동의시각')]);
