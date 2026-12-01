@@ -296,3 +296,6 @@ label.ck[hidden] { display: none; }
 .whos button em { font-style: normal; font-size: 12.5px; min-width: 22px; height: 22px; line-height: 22px; border-radius: 11px; background: var(--bg); color: var(--gray-1); text-align: center; }
 .whos button.on { background: var(--title); border-color: var(--title); color: #fff; }
 .whos button.on em { background: rgba(255,255,255,.2); color: #fff; }
+.as-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+.as-row .whos { margin: 0; }
+@media (max-width: 560px) { .as-row { flex-direction: column; align-items: flex-start; gap: 6px; } }

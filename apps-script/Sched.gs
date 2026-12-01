@@ -126,10 +126,12 @@ function teacherApi_(action, d) {
       if (need && !reason) return { ok: false, error: '조정이 필요한 이유를 적어 주세요.' };
       var avail = {};
       Object.keys(st.base.days).forEach(function (t) { st.base.days[t].forEach(function (x, i) { var s = String((d.avail || {})[t + ':' + i] || ''); if (/^[012]{5}$/.test(s) && s !== '00000') avail[t + ':' + i] = s; }); });
-      var resp = { at: scTime_(new Date()), items: items, avail: avail, reason: reason, note: clean_(d.note).slice(0, 500), replies: (me.resp && me.resp.replies) || {} };
+      var assist = [];
+      Object.keys(st.base.days).forEach(function (t) { st.base.days[t].forEach(function (x, i) { if ((d.assist || []).indexOf(t + ':' + i) >= 0) assist.push(t + ':' + i); }); });
+      var resp = { at: scTime_(new Date()), items: items, avail: avail, reason: reason, note: clean_(d.note).slice(0, 500), assist: assist, replies: (me.resp && me.resp.replies) || {} };
       sh.getRange(me.row, 3, 1, 2).setValues([[new Date(), JSON.stringify(resp)]]);
       me.resp = resp; me.at = resp.at;
-      scLog_(me.name, need ? '조정을 요청했어요: ' + reason : '기존 일정대로 가능하다고 답했어요.');
+      scLog_(me.name, (need ? '조정을 요청했어요: ' + reason : '기존 일정대로 가능하다고 답했어요.') + (assist.length ? ' (보조강사 희망 ' + assist.length + '일)' : ''));
       scNotify_(me.name, need, reason);
     } else if (action === 'teacherReply') {
       var r0 = me.resp || { at: '', items: {}, avail: {}, reason: '', replies: {} };

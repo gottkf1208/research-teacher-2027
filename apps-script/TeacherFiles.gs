@@ -4,7 +4,8 @@
  *  · 폴더: 내 드라이브 '연구하는교사되기2027_강사자료'. 강의자료는 링크가 있는 사람만 보기, 프로필 사진은 비공개
  *  · 드라이브 권한이 필요하다. 편집기에서 tcAuthorize 를 한 번 실행해 권한을 허용한 뒤에 배포한다
  */
-var TC_CHUNK = 5 * 1024 * 1024, TC_MAX = 300 * 1024 * 1024;
+// 한 번에 5MB씩 보내면 한 조각에 2분 가까이 걸려(실측) 2MB로 나눈다. 드라이브 이어 올리기는 256KB의 배수여야 한다
+var TC_CHUNK = 2 * 1024 * 1024, TC_MAX = 300 * 1024 * 1024;
 function tcAuthorize() { return tcFolder_().getName(); }
 function tcFolder_() {
   var props = PropertiesService.getScriptProperties(), id = props.getProperty('TC_FOLDER_ID'), f = null;
