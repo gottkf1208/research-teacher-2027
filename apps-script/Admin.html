@@ -444,7 +444,7 @@ var TABS = {
   faq: function () { renderTable('FAQ', 'FAQ', '같은 문의가 두 번 오면 여기에 한 줄 추가하세요.', ['분류', '질문', '공개(Y)']); },
   sched: function () { renderTable('연수일정', '연수 일정', '날짜만 넣으면 요일은 자동이에요. 연수생 사이트 시간표에 바로 반영돼요.', ['기수', '날짜', '요일', '시작', '종료', '시간(h)', '내용', '강사']); },
   tsched: function () { renderTable('강사일정', '강사 일정 (단일 원본)', '위촉공문·안내문은 모두 이 표에서 나와요. 요일 자동.', ['날짜', '요일', '시작', '종료', '시간(h)', '기수', '강사명', '강의주제']); },
-  tinfo: function () { renderTable('강사정보', '강사 정보 (비공개 파일)', '주민번호·계좌는 연수생 시트와 다른 비공개 파일에 저장돼요. 목록에서는 가려져 보여요.', ['성명', '소속', '직위', '전화', '이메일', '참여·주차', '주민등록번호', '은행', '계좌번호', '제출시각']); },
+  tinfo: function () { renderTable('강사정보', '강사 정보 (비공개 파일)', '주민번호·계좌는 연수생 시트와 다른 비공개 파일에 저장돼요. 목록에서는 가려져 보여요.', ['성명', '소속', '직위', '전화', '이메일', '참여·주차', '주민등록번호', '은행', '계좌번호', '제출시각'], tinfoBox); },
   tnotice: function () { renderTable('강사공지', '강사 공지', '강사 페이지(사이트 /teacher/)의 강사 공지 탭에 보여요. 공개(Y)를 N으로 두면 숨겨지고, 고정(Y)은 맨 위에 올라가요. Zoom 주소나 강의실 안내처럼 강사님만 봐야 하는 내용을 여기에 적어요.', ['등록일', '분류', '제목', '고정(Y)', '공개(Y)']); },
   tmats: function () { renderTable('강사자료', '강사 자료 (초안 · 강의안 · 참고자료)', '강사님이 강사 페이지에서 올린 자료예요. 강사님이 공개를 허락한 강의안·참고자료는 소통 > 연수자료에도 대기(N)로 들어가 있어요.', ['등록시각', '성명', '단계', '강의', '제목', '종류', '쪽수', '연수생공개']); },
   tdoc: renderDoc,
@@ -524,6 +524,42 @@ function renderTable(sheet, title, sub, cols, extra) {
     $('#q').oninput = draw; if ($('#ft')) $('#ft').onchange = draw;
     if ($('#add')) $('#add').onclick = function () { editRow(sheet, t, null); };
     draw();
+  });
+}
+// 강사 정보: 제출 현황 + 지급용 엑셀 (강사 일정의 강사명 기준, 엑셀은 이 브라우저에서 만든다)
+function tinfoBox(el) {
+  var info = CACHE['강사정보'], nm = function (x) { return String(x || '').replace(/\s*외.*$/, '').replace(/\s/g, ''); };
+  el.innerHTML = '<p class="muted">제출 현황을 불러오는 중…</p>';
+  run('table', { sheet: '강사일정' }).then(function (ts) {
+    var terms = [], hrs = {}, names = [], by = {};
+    ts.rows.forEach(function (r) {
+      var n = nm(r['강사명']), t = String(r['기수'] || ''); if (!n || /보조/.test(String(r['역할'] || ''))) return;
+      if (terms.indexOf(t) < 0) terms.push(t);
+      if (!hrs[n]) { hrs[n] = {}; names.push(n); }
+      hrs[n][t] = (hrs[n][t] || 0) + (parseFloat(r['시간(h)']) || 0);
+    });
+    terms.sort();
+    info.rows.forEach(function (r) { var n = nm(r['성명']); if (!n) return; by[n] = r; if (names.indexOf(n) < 0) { names.push(n); hrs[n] = {}; } });
+    var list = names.map(function (n) { var r = by[n] || {}; return { name: n, r: r, base: !!r['제출시각'], rrn: !!r['주민등록번호'], acct: !!(r['계좌번호'] && r['은행']) }; });
+    var done = list.filter(function (x) { return x.base && x.rrn && x.acct; }).length, tag = function (ok) { return ok ? '<span class="badge b-ok">냄</span>' : '<span class="badge b-red">안 냄</span>'; };
+    var sum = function (n) { return terms.reduce(function (a, t) { return a + (hrs[n][t] || 0); }, 0); };
+    el.innerHTML = '<div class="toolbar"><b>제출 현황</b><span class="muted">강사 ' + list.length + '명 중 ' + done + '명이 지급 정보(주민등록번호 · 계좌)까지 다 냈어요.</span><span class="grow"></span><button class="btn navy sm" id="tiXl">지급용 엑셀 내려받기</button></div>' +
+      '<div class="tbl-wrap" style="margin-bottom:22px"><table class="tbl"><thead><tr><th>성명</th>' + terms.map(function (t) { return '<th>' + esc(t) + ' 강의</th>'; }).join('') + '<th>기본 정보</th><th>주민등록번호</th><th>계좌</th><th>제출시각</th></tr></thead><tbody>' +
+      list.map(function (x) { return '<tr><td><b>' + esc(x.name) + '</b></td>' + terms.map(function (t) { return '<td>' + (hrs[x.name][t] ? hrs[x.name][t] + '시간' : '') + '</td>'; }).join('') + '<td>' + tag(x.base) + '</td><td>' + tag(x.rrn) + '</td><td>' + tag(x.acct) + '</td><td>' + esc(x.r['제출시각'] || '') + '</td></tr>'; }).join('') +
+      '</tbody></table></div>';
+    $('#tiXl').onclick = function () {
+      loadXlsx().then(function () {
+        var head = ['성명', '소속', '직위', '생년월일', '주민등록번호', '은행', '계좌번호', '예금주', '전화', '이메일'].concat(terms.map(function (t) { return t + ' 강의시간'; }), ['강의시간 합계', '제출시각']);
+        var pay = [head].concat(list.map(function (x) { return head.slice(0, 10).map(function (h) { return h === '성명' ? x.name : String(x.r[h] == null ? '' : x.r[h]); }).concat(terms.map(function (t) { return hrs[x.name][t] || 0; }), [sum(x.name), String(x.r['제출시각'] || '')]); }));
+        var all = [info.headers].concat(info.rows.map(function (r) { return info.headers.map(function (h) { return String(r[h] == null ? '' : r[h]); }); }));
+        var wb = XLSX.utils.book_new(), w1 = XLSX.utils.aoa_to_sheet(pay), w2 = XLSX.utils.aoa_to_sheet(all);
+        w1['!cols'] = head.map(function (h) { return { wch: /소속|이메일|계좌|주민/.test(h) ? 22 : 13 }; });
+        XLSX.utils.book_append_sheet(wb, w1, '지급용'); XLSX.utils.book_append_sheet(wb, w2, '입력 내용 전체');
+        var d = new Date(), ymd = d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2);
+        saveBlob(new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), '강사정보_지급용_' + ymd + '.xlsx');
+        toast('주민등록번호와 계좌가 들어 있는 파일이에요. 교수님께만 전해 주세요.', 5000);
+      }).catch(function (e) { toast(e.message || '엑셀을 만들지 못했어요.', 5000); });
+    };
   });
 }
 var DUPS = {};
