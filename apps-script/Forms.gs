@@ -34,12 +34,14 @@ function fSheet_(name, head) {
   }
   return sh;
 }
+// 목록만 볼 때는 파일 내용이 든 마지막 열을 읽지 않는다(내용이 커서 느려짐)
+function headCols_(sh, n) { var last = sh.getLastRow(); return last < 2 ? [] : sh.getRange(2, 1, last - 1, n).getValues(); }
 function chunks_(text) { var out = []; for (var i = 0; i < text.length; i += FORM_CHUNK) out.push(text.slice(i, i + FORM_CHUNK)); return out.length ? out : ['']; }
 
 // ───── 양식 원본 파일 ─────
 function formFiles_() {
   var seen = {}, out = [];
-  fSheet_('양식파일', FORM_FILE_HEAD).getDataRange().getValues().slice(1).forEach(function (r) { var id = String(r[0]); if (id && !seen[id]) { seen[id] = 1; out.push({ id: id, name: String(r[1]) }); } });
+  headCols_(fSheet_('양식파일', FORM_FILE_HEAD), 2).forEach(function (r) { var id = String(r[0]); if (id && !seen[id]) { seen[id] = 1; out.push({ id: id, name: String(r[1]) }); } });
   return out;
 }
 function formFile_(id) {
@@ -68,7 +70,7 @@ function formImport(sheetId) {
 
 // ───── 한글 양식으로 쓴 문서 ─────
 function formDocs_() {
-  return fSheet_('양식작성', FORM_DOC_HEAD).getDataRange().getValues().slice(1).filter(function (r) { return r[0] && +r[4] === 0; })
+  return headCols_(fSheet_('양식작성', FORM_DOC_HEAD), 5).filter(function (r) { return r[0] && +r[4] === 0; })
     .map(function (r) { return { id: String(r[0]), tpl: String(r[1]), title: String(r[2]), at: cellOut_(r[3]) }; }).reverse();
 }
 function formDocGet_(id) {
