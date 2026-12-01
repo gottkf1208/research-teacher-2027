@@ -276,7 +276,13 @@
       '<div><b>STEP 1</b><strong>연수원 신청·입금</strong>교육연수원 홈페이지에서 신청(1기 12.7.~12.18. / 2기 12.21.~12.31.), 확정 문자를 받은 뒤 마감일(1기 12.23. / 2기 1.5.)까지 입금</div>' +
       '<div><b>STEP 2</b><strong>이수정보 입력</strong>이 사이트에서 마감 전까지 입력</div>' +
       '<div><b>STEP 3</b><strong>연수 참여·이수</strong>Zoom 출석 80% 이상 → 이수증·나이스 등재(연수원)</div>' +
-      '</div><div class="box" style="margin-bottom:16px;border-left:4px solid var(--danger)"><b style="color:var(--danger)">2027년에는 기수 변경을 받지 않습니다.</b><br><span class="note">신청한 기수 그대로 참여해 주세요. 다른 기수 날짜로 대신 듣는 것도 안 돼요. 참여가 어려우면 연수 시작 전날까지 Q&A·환불 > 환불 요청으로 취소해 주세요.</span></div><div class="box note">신청 접수, 이수증 발급, 나이스 등재는 교육연수원에서 처리해요. 현금영수증 번호와 이수정보는 이 사이트의 셀프 서비스에서, 취소와 환불은 환불 요청 게시판에서 접수해 주세요. 소속 학교 수강 협조 공문은 발급하지 않아요.</div></div>';
+      '</div><h3 class="sec">꼭 확인해 주세요</h3><table class="info-table">' +
+      row('기수 변경', '2027년에는 기수 변경을 받지 않습니다. 신청한 기수 그대로 참여해 주세요. 다른 기수 날짜로 대신 듣는 것도 안 돼요.') +
+      row('취소·환불', '참여가 어려우면 연수 시작 전날까지 Q&A·환불 > 환불 요청으로 취소해 주세요.') +
+      row('연수원 처리', '신청 접수, 이수증 발급, 나이스 등재는 교육연수원에서 처리해요.') +
+      row('이 사이트', '현금영수증 번호와 이수정보는 셀프 서비스에서 입력해요.') +
+      row('협조 공문', '소속 학교 수강 협조 공문은 발급하지 않아요.') +
+      '</table></div>';
   }
   function infoDue() {
     if (C.deadlines.info) return C.deadlines.info;
@@ -389,7 +395,7 @@
     var termOpts = C.terms.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
     v.innerHTML = '<div class="narrow">' +
       (C.deadlines.request ? '<p class="note" style="text-align:right">셀프 신청 마감 : <b style="color:var(--danger)">' + esc(C.deadlines.request) + '</b></p>' : '') +
-      '<div class="box" style="margin-bottom:24px;border-left:4px solid var(--danger)"><b style="color:var(--danger)">수강 취소는 여기가 아니라 <a href="#/refund" style="text-decoration:underline">환불 요청</a>에서 받아요.</b> <span class="note">기수 변경은 받지 않아요. 여기서는 현금영수증 번호 수정과 기타 문의만 접수해요.</span></div>' +
+      '<p class="note" style="margin:0 0 24px">수강 취소는 <a href="#/refund" style="color:var(--pink-deep);font-weight:700;text-decoration:underline">환불 요청</a>에서 받아요. 기수 변경은 받지 않아요. 여기서는 현금영수증 번호 수정과 기타 문의만 접수해요.</p>' +
       '<form class="form" id="reqForm" novalidate>' +
       field('신청 유형', true, '<div class="radios">' + ['현금영수증 수정', '기타 문의'].map(function (t, i) {
         return '<label><input type="radio" name="type" value="' + t + '"' + (i === 0 ? ' checked' : '') + '>' + t + '</label>';
