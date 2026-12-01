@@ -62,7 +62,7 @@ function formPut_(id, name, b64) {
 // 다른 시트 파일(Drive에 올려 둔 표)에서 양식 파일을 한꺼번에 가져온다. 편집기에서 한 번만 실행
 function formImport(sheetId) {
   var v = SpreadsheetApp.openById(sheetId).getSheets()[0].getDataRange().getDisplayValues().slice(1), by = {}, names = {};
-  v.forEach(function (r) { if (!r[0]) return; (by[r[0]] = by[r[0]] || [])[+r[2]] = r[3]; names[r[0]] = r[1]; });
+  v.forEach(function (r) { if (!r[0]) return; (by[r[0]] = by[r[0]] || [])[+r[2]] = String(r[3]).replace(/^~/, '');   // 조각 앞의 ~ 는 시트가 수식으로 읽지 않게 붙인 표시 names[r[0]] = r[1]; });
   return Object.keys(by).map(function (id) { return id + ':' + formPut_(id, names[id], by[id].join('')).parts; }).join(', ');
 }
 
