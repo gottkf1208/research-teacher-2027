@@ -862,3 +862,8 @@ h3.sec::before { background: var(--pink); }
   .cert-fit { position: fixed; left: 0; top: 0; width: 794px !important; height: 1123px !important; box-shadow: none; overflow: visible; }
   .cert-sheet { transform: none !important; }
 }
+
+/* 강사 로그인 (상단 유틸 바) */
+.pill.pill-teacher { margin-left: 10px; padding: 4px 13px; border: 0; border-radius: 999px; background: #fdeaf1; color: #c2255c; font-weight: 700; }
+.pill.pill-teacher i { color: #c2255c; }
+.pill.pill-teacher:hover { background: #fbd5e3; color: #a61e4d; }
