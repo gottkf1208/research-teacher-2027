@@ -453,6 +453,11 @@ function sameTab(pr, action) {
   var tab = TAB;
   return action === 'boot' ? pr : new Promise(function (ok, no) { pr.then(function (v) { if (TAB === tab) ok(v); }, no); });
 }
+// 첫 화면 데이터가 아직 오는 중이면 따로 또 부르지 않고 그 응답을 기다려 기본 정보를 채운다
+function bootReady() {
+  var hit = RC['dash|{}'];
+  return (hit ? Promise.resolve(hit.s) : fetchRead('dash|{}', 'dash')).then(function (s) { return setBoot(JSON.parse(s)); });
+}
 function run(action, p) {
   if (!READS[action]) {
     RGEN++; RC = {}; RWAIT = {};
@@ -518,7 +523,7 @@ function go(tab) {
   TAB = tab; TOUCHED = false;
   drawNav();
   $('#main').innerHTML = '<div class="loading">불러오는 중…</div>';
-  if ((!BOOT || BOOT._old) && tab !== 'dash') refreshBoot().then(function () { if (TAB === tab) TABS[tab](); });
+  if ((!BOOT || BOOT._old) && tab !== 'dash') bootReady().then(function () { if (TAB === tab) TABS[tab](); });
   else TABS[tab]();
   window.scrollTo(0, 0);
 }
