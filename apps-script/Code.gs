@@ -765,7 +765,10 @@ function adminApi(action, p) {
       case 'attendAdjustBulk': return attendAdjustBulk_(p);
       case 'loadtestClear': return loadtest_(true);
       case 'loadtest': return loadtest_(false);
-      default: throw new Error('알 수 없는 요청: ' + action);
+      default:
+        var fr = formsApi_(action, p);   // 연수원 제출 서류 (Forms.gs)
+        if (fr !== undefined) return fr;
+        throw new Error('알 수 없는 요청: ' + action);
     }
   } finally { lock.releaseLock(); }
 }
