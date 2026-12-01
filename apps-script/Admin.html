@@ -398,16 +398,16 @@ var $$ = function (s, el) { return Array.prototype.slice.call((el || document).q
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function qk(kind) { return '<span class="qk-wrap">' + QK(kind) + '</span>'; }
 function toast(msg, ms) { var t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('show'); }, ms || 2600); }
-function call(action, p) {
+function call(action, p, quiet) {
   return new Promise(function (ok, no) {
     if (typeof google === 'undefined' || !google.script) return ok(action === 'dash' ? Object.assign(MOCK('boot', p), { ops: MOCK('ops', p) }) : MOCK(action, p));
-    google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { toast('오류: ' + (e && e.message || e), 5000); no(e); }).adminApi(action, p || {});
+    google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { if (!quiet) toast('오류: ' + (e && e.message || e), 5000); no(e); }).adminApi(action, p || {});
   });
 }
 // ───── 빠르게 보여주기 ─────
 // 한 번 받은 화면은 바로 다시 그리고, 새 내용은 뒤에서 받아 바뀌었을 때만 고쳐 그린다. 저장·삭제 같은 요청을 보내면 받아 둔 것은 모두 버린다.
 var READS = { dash: 1, boot: 1, table: 1, check: 1, people: 1, board: 1, ops: 1, mailCtx: 1, outbox: 1, docs: 1, docTpls: 1, receipts: 1, report: 1, attendance: 1, doc: 1 };
-var RC = {}, RWAIT = {}, RGEN = 0, TOUCHED = false, DASH_USED = false, KEEP_MS = 3 * 60 * 1000, FRESH_MS = 15 * 1000, DASH_KEY = 'snu27admin.dash';
+var RC = {}, RWAIT = {}, RGEN = 0, TOUCHED = false, DASH_USED = false, KEEP_MS = 30 * 60 * 1000, FRESH_MS = 15 * 1000, DASH_KEY = 'snu27admin.dash';
 ['input', 'change', 'keydown', 'mousedown'].forEach(function (ev) {
   document.addEventListener(ev, function (e) { if (e.target && e.target.closest && e.target.closest('#main, #modal')) TOUCHED = true; }, true);
 });
@@ -425,14 +425,17 @@ function loadDash() {
   DASH_USED = true;
   try { var o = JSON.parse(localStorage.getItem(DASH_KEY) || 'null'); return o && o.s && Date.now() - o.at < 7 * 864e5 ? { at: 0, s: o.s, old: true } : null; } catch (e) { return null; }
 }
-function fetchRead(key, action, p) {
+function fetchRead(key, action, p, quiet) {
   if (RWAIT[key]) return RWAIT[key];
   var gen = RGEN, pr;
   var done = function () { if (RWAIT[key] === pr) delete RWAIT[key]; };
-  pr = RWAIT[key] = call(action, p).then(function (v) {
+  pr = RWAIT[key] = call(action, p, quiet).then(function (v) {
     done();
     var s = JSON.stringify(v);
-    if (gen === RGEN) { RC[key] = { at: Date.now(), s: s }; if (action === 'dash') saveDash(v); }
+    if (gen === RGEN) {
+      RC[key] = { at: Date.now(), s: s };
+      if (action === 'dash') { saveDash(v); if (v.ops && !v.ops.empty) RC['ops|{}'] = { at: Date.now(), s: JSON.stringify(v.ops) }; }
+    }
     return s;
   }, function (e) { done(); throw e; });
   return pr;
@@ -2024,6 +2027,14 @@ TABS.coord = renderCoord;
 GROUPS[0].tabs.splice(3, 0, ['coord', '강사 일정 조율']);
 
 go('dash');
+// 자주 여는 탭은 첫 화면이 뜬 뒤 미리 받아 둔다 (처음 눌러도 바로 보이게)
+setTimeout(function () {
+  if (typeof google === 'undefined' || !google.script) return;
+  [['table', { sheet: '신청자' }], ['board'], ['outbox'], ['docs'], ['docTpls']].forEach(function (x) {
+    var key = x[0] + '|' + JSON.stringify(x[1] || {});
+    if (!RC[key]) fetchRead(key, x[0], x[1], true).catch(function () {});
+  });
+}, 2500);
 </script>
 </body>
 </html>

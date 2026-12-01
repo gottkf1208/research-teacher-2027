@@ -719,6 +719,7 @@ function isAdmin_() {
   try { me = Session.getActiveUser().getEmail(); } catch (e) {}
   if (!me) return false;
   var owner = Session.getEffectiveUser().getEmail();
+  if (me.toLowerCase() === owner.toLowerCase()) return true;   // 소유자 본인이면 설정 시트를 읽지 않고 바로 통과
   var extra = String(settings_()['관리자메일'] || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(String);
   return me.toLowerCase() === owner.toLowerCase() || extra.indexOf(me.toLowerCase()) >= 0;
 }
