@@ -620,8 +620,10 @@ function sheet_(n) {
   return sh;
 }
 var ONCE_ = null;   // 내 현황 조회처럼 읽기만 하는 요청에서 같은 시트를 여러 번 읽지 않게 잠깐 담아 두는 곳
+var MEMO_ = null;   // 운영자 화면의 읽기 요청 한 번 동안만 쓰는 메모 (출석 옮기기·설정 캐시 방식은 그대로)
 function rows_(n) {
   if (ONCE_ && ONCE_[n]) return ONCE_[n];
+  if (MEMO_ && MEMO_[n]) return MEMO_[n];
   if (n === '출석' || n === '부하테스트') freshAttend_();   // 아직 시트로 못 옮긴 출석 줄을 먼저 옮기고 읽는다
   var v = sheet_(n).getDataRange().getValues();
   var h = v.shift() || [];
@@ -629,6 +631,7 @@ function rows_(n) {
     var o = {}; h.forEach(function (k, i) { o[k] = r[i]; }); return o;
   });
   if (ONCE_) ONCE_[n] = out;
+  if (MEMO_) MEMO_[n] = out;
   return out;
 }
 // 출석 줄 옮기기. 내 현황 조회가 몰릴 때는 20초에 한 번만 옮긴다(운영자 화면은 늘 바로 옮긴다)
@@ -723,14 +726,22 @@ function isAdmin_() {
 var ADMIN_SHEETS = ['신청자', '이수정보', '셀프신청', '공지', 'FAQ', '연수일정', '강사일정', '설정', '문자기록', '강사정보', '출석', '게시판', '업무표', '연수자료', '메일기록', '메일대기', '판정기록', '문서', '회의', '영수증기록', '현금영수증', '일정표'];
 var TEXT_COLS = ['연락처', '휴대폰', '생년월일', 'NEIS 번호', '나이스개인번호', '현금영수증번호', '전화', '주민등록번호', '계좌번호', '연수지명번호'];
 
+// 읽기만 하는 요청: 줄 세우지 않고(잠금 없이) 바로 처리하고, 같은 시트는 요청 한 번에 한 번만 읽는다
+var ADMIN_READS = ['boot', 'dash', 'table', 'check', 'people', 'board', 'ops', 'mailCtx', 'outbox', 'docs', 'docTpls', 'docGet', 'receipts', 'assignGet', 'report', 'attendance', 'doc'];
 function adminApi(action, p) {
+  var read = ADMIN_READS.indexOf(action) >= 0;
+  MEMO_ = read ? {} : null;
   if (!isAdmin_()) throw new Error('운영자 계정이 아니에요.');
   p = p || {};
-  var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  var lock = read ? null : LockService.getScriptLock();
+  if (lock) lock.waitLock(20000);
   try {
     switch (action) {
       case 'boot': return adminBoot_();
+      case 'dash':   // 첫 화면: 기본 정보와 업무표를 한 번에
+        var dash = adminBoot_();
+        try { dash.ops = opsData_(); } catch (e) { dash.ops = { empty: true }; }
+        return dash;
       case 'table': return adminTable_(p.sheet);
       case 'save': return adminSave_(p.sheet, p.row, p.data);
       case 'del': return adminDel_(p.sheet, p.row);
@@ -777,7 +788,7 @@ function adminApi(action, p) {
       case 'loadtest': return loadtest_(false);
       default: throw new Error('알 수 없는 요청: ' + action);
     }
-  } finally { lock.releaseLock(); }
+  } finally { MEMO_ = null; if (lock) lock.releaseLock(); }
 }
 
 function adminBoot_() {
