@@ -290,6 +290,30 @@ input:not([type]) { height: 40px; padding: 0 12px; border: 1px solid #c9d0de; bo
 .as-sum details { margin-top: 12px; font-size: 13px; color: #444; } .as-sum summary { cursor: pointer; color: var(--gray-1); } .as-sum ol { margin: 8px 0 6px; padding-left: 18px; } .as-sum li { margin-bottom: 3px; } .as-sum details p { margin: 0; color: var(--gray-1); }
 @media (max-width: 980px) { .as-wrap { grid-template-columns: 1fr; } .as-sum { position: static; } }
 @media (max-width: 640px) { .as-row { grid-template-columns: 1fr; gap: 6px; padding: 12px 14px; } .as-time { display: flex; align-items: baseline; gap: 8px; } .as-fs { grid-template-columns: 1fr; } }
+
+/* 연수원 제출 서류 · 한글 양식 편집 */
+.snu-list { display: grid; gap: 10px; }
+.snu-item { display: grid; grid-template-columns: 1fr auto; gap: 14px 20px; align-items: center; background: #fff; border: 1px solid #e1e5ee; border-left: 5px solid var(--navy); border-radius: 12px; padding: 16px 20px; }
+.snu-item.done { border-left-color: var(--ok); }
+.snu-main b { font-size: 16.5px; } .snu-main p { margin: 6px 0 0; color: var(--gray-1); font-size: 14px; line-height: 1.6; max-width: 720px; }
+.snu-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; max-width: 520px; }
+.snu-sub { font-size: 13px; color: var(--gray-1); display: inline-flex; align-items: center; gap: 6px; } .snu-sub input { height: 36px; }
+.snu-meta { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; font-size: 13px; color: var(--gray-1); } .snu-meta input { height: 34px; width: 220px; margin-left: 4px; }
+.snu-out { font-size: 14px; line-height: 1.7; } .snu-out:not(:empty) { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #d5dae6; } .snu-out a { color: var(--navy); font-weight: 700; }
+.snu-doc { display: flex; gap: 10px; align-items: baseline; margin-top: 8px; font-size: 14px; } .snu-doc .lk { border: 0; background: none; padding: 0; color: var(--navy); font-weight: 700; text-decoration: underline; cursor: pointer; font-size: 14px; }
+.hx-bar { position: sticky; top: 56px; z-index: 20; background: var(--bg, #f4f6fa); padding: 10px 0; margin-bottom: 0; } .hx-bar #hTitle { min-width: 200px; }
+.hx-tip { margin: 0 0 10px; } .hx-gl { color: #00f; }
+.hx-gbar { position: sticky; top: 118px; z-index: 19; background: #eef1ff; border: 1px solid #c5ccf5; border-radius: 10px; padding: 8px 14px; margin-bottom: 10px; font-size: 14px; display: flex; gap: 8px; align-items: center; } .hx-gbar[hidden] { display: none; }
+.hx-wrap { overflow-x: auto; padding-bottom: 40px; }
+.hx-paper { background: #fff; margin: 0 auto; box-shadow: 0 2px 14px rgba(0,0,0,.12); box-sizing: border-box; font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; color: #000; line-height: 1.6; }
+.hx-p { min-height: 1.1em; margin: 2px 0; white-space: pre-wrap; word-break: break-all; }
+.hx-r { outline: 0; border-radius: 3px; white-space: pre-wrap; } .hx-r:hover { background: #f2f5ff; } .hx-r:focus { background: #fff8d6; box-shadow: 0 0 0 2px #f0c400; }
+.hx-r:empty { display: inline-block; min-width: 48px; min-height: 1.2em; vertical-align: middle; } td .hx-r:empty { min-width: 70%; } .hx-r:empty:hover { box-shadow: inset 0 0 0 1px #c5ccf5; }
+.hx-tw { margin: 4px 0 6px; } .hx-t { border-collapse: collapse; table-layout: fixed; max-width: 100%; } .hx-t td { border: 1px solid #555; padding: 3px 6px; overflow-wrap: anywhere; }
+.hx-t .hx-p { margin: 0; } .hx-t .hx-t td { border-color: #999; }
+.hx-add { border: 1px dashed #9aa5c4; background: #fff; color: var(--navy); font-weight: 700; font-size: 12.5px; border-radius: 7px; padding: 3px 10px; margin-top: 4px; cursor: pointer; } .hx-add:hover { background: #eef1fb; }
+.hx-pic { display: inline-block; border: 1px dashed #aaa; color: #888; font-size: 12px; padding: 2px 8px; }
+@media (max-width: 1000px) { .snu-item { grid-template-columns: 1fr; } .snu-act { justify-content: flex-start; } .hx-bar { top: 0; } .hx-gbar { top: 60px; } }
 </style>
 </head>
 <body>
@@ -414,7 +438,7 @@ function tsv(rows) { return rows.map(function (r) { return r.map(function (v) { 
 // ───── 탭 ─────
 var TABS = {
   dash: renderDash, apps: function () { renderTable('신청자', '신청자 명단', '연수원 명단을 붙여넣어 가져오고, 한 줄씩 고칠 수 있어요.', ['기수', '성명', '연락처', '소속학교', '소속청', 'NEIS 번호', '생년월일', '입금일', '상태', '이수(Y/N)'], importBox); },
-  docs: renderDocs, receipt: renderReceipt, pay: renderPay, assign: renderAssign, settle: renderSettle, report: renderReport, zoom: renderZoom, meet: renderMeet,
+  snu: renderSnu, docs: renderDocs, receipt: renderReceipt, pay: renderPay, assign: renderAssign, settle: renderSettle, report: renderReport, zoom: renderZoom, meet: renderMeet,
   reqs: renderReqs, check: renderCheck, sms: renderSms, roster: renderRoster, attend: renderAttend, board: renderBoard, ops: renderOps, mail: renderMail, outbox: renderOutbox, mats: renderMats, kakao: renderKakao,
   notice: function () { renderTable('공지', '공지사항', '여기서 쓰면 연수생 사이트에 바로 보여요.', ['게시일', '제목', '상단고정(Y)', '공개(Y)']); },
   faq: function () { renderTable('FAQ', 'FAQ', '같은 문의가 두 번 오면 여기에 한 줄 추가하세요.', ['분류', '질문', '공개(Y)']); },
@@ -432,7 +456,7 @@ var GROUPS = [
   { id: 'people', t: '수강생', tabs: [['apps', '신청자 명단'], ['pay', '입금 대조'], ['reqs', '셀프신청'], ['check', '이수정보 점검']] },
   { id: 'attend', t: '출결 · 이수', tabs: [['attend', '출결 · 이수 판정'], ['zoom', 'Zoom 기록 대조'], ['roster', '이수생관리부'], ['report', '결과 통계']] },
   { id: 'talk', t: '소통', tabs: [['board', '게시판'], ['kakao', '카카오 채널'], ['mail', '연수원 메일 전송기'], ['sms', '문자나라'], ['outbox', '수강생 메일 대기함'], ['notice', '공지'], ['faq', 'FAQ'], ['mats', '연수자료'], ['tnotice', '강사 공지'], ['tmats', '강사 자료']] },
-  { id: 'docs', t: '문서', tabs: [['docs', '공문 · 계약서'], ['receipt', '납입증명서 · 현금영수증'], ['settle', '정산'], ['tdoc', '강사 자료']] },
+  { id: 'docs', t: '문서', tabs: [['snu', '연수원 제출 서류'], ['docs', '공문 · 계약서'], ['receipt', '납입증명서 · 현금영수증'], ['settle', '정산'], ['tdoc', '강사 자료']] },
   { id: 'set', t: '설정', tabs: [['settings', '설정'], ['sched', '연수 일정'], ['tsched', '강사 일정'], ['tinfo', '강사 정보'], ['logs', '문자 기록']] }
 ];
 var CNT = {};
@@ -449,6 +473,8 @@ function drawNav() {
 }
 function go(tab) {
   if (tab !== 'docs' || TAB === 'docs') DOC_ED = null;
+  if (HXE && HXE.dirty && !confirm('저장하지 않은 한글 문서가 있어요. 나갈까요?')) return;
+  if (tab !== 'snu' || TAB === 'snu') HXE = null;
   TAB = tab;
   drawNav();
   $('#main').innerHTML = '<div class="loading">불러오는 중…</div>';
@@ -1928,6 +1954,529 @@ function renderMeet() {
   });
 }
 
+// ══════════ 한글(HWPX) 양식 편집: 원본 XML에서 글자만 바꾼다(서식·표·쪽 설정은 그대로) ══════════
+var HX = (function () {
+  var TAG = /<(\/?)([A-Za-z0-9]+:[A-Za-z0-9]+)((?:\s[^<>]*)?)>/g;
+  function attr(a, k) { var m = new RegExp('(?:^|\\s)' + k + '="([^"]*)"').exec(a || ''); return m ? m[1] : ''; }
+  function tree(xml) {
+    var root = { name: '#', kids: [], start: 0, end: xml.length }, st = [root], m;
+    TAG.lastIndex = 0;
+    while ((m = TAG.exec(xml))) {
+      var self = /\/$/.test(m[3]);
+      if (m[1]) { var n = st.pop(); n.end = m.index + m[0].length; n.closeStart = m.index; continue; }
+      var node = { name: m[2], a: self ? m[3].replace(/\/$/, '') : m[3], start: m.index, openEnd: m.index + m[0].length, end: m.index + m[0].length, kids: [], self: self, up: st[st.length - 1] };
+      st[st.length - 1].kids.push(node);
+      if (!self) st.push(node);
+    }
+    return root;
+  }
+  function unesc(s) { return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&'); }
+  function escx(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function tText(xml, t) {
+    if (t.self) return '';
+    return unesc(xml.slice(t.openEnd, t.closeStart).replace(/<hp:lineBreak\s*\/>/g, '\n').replace(/<hp:tab\b[^>]*\/>/g, '\t').replace(/<hp:fwSpace\s*\/>/g, '　').replace(/<hp:nbSpace\s*\/>/g, ' ').replace(/<[^>]+>/g, ''));
+  }
+  // 문서 읽기: 문단·글자 묶음(run)·표를 순서대로 모은다. run 번호는 문서 안 순서
+  function parse(xml) {
+    var root = tree(xml), runs = [], paras = [], tables = [];
+    function walkP(p) {
+      var P = { node: p, runs: [], idx: paras.length, paraPr: attr(p.a, 'paraPrIDRef') }; paras.push(P);
+      p.kids.forEach(function (r) {
+        if (r.name === 'hp:linesegarray') { P.seg = r; return; }
+        if (r.name !== 'hp:run') return;
+        var R = { node: r, idx: runs.length, p: P, charPr: attr(r.a, 'charPrIDRef'), ts: [], tables: [], ctrl: false, pic: false }; runs.push(R); P.runs.push(R);
+        r.kids.forEach(function (k) {
+          if (k.name === 'hp:t') R.ts.push(k);
+          else { R.ctrl = true; if (k.name === 'hp:tbl') R.tables.push(walkT(k)); else if (k.name === 'hp:pic') R.pic = true; else deep(k, R); }
+        });
+        R.text = R.ts.map(function (t) { return tText(xml, t); }).join('');
+      });
+      return P;
+    }
+    // 글상자·머리말 같은 다른 틀 안의 문단도 놓치지 않는다
+    function deep(n, R) { n.kids.forEach(function (k) { if (k.name === 'hp:tbl') R.tables.push(walkT(k)); else if (k.name === 'hp:p') (R.extra = R.extra || []).push(walkP(k)); else deep(k, R); }); }
+    function walkT(t) {
+      var T = { node: t, idx: tables.length, rows: [], rowCnt: +attr(t.a, 'rowCnt'), colCnt: +attr(t.a, 'colCnt') }; tables.push(T);
+      t.kids.forEach(function (tr) {
+        if (tr.name !== 'hp:tr') return;
+        var row = { node: tr, cells: [] }; T.rows.push(row);
+        tr.kids.forEach(function (tc) {
+          if (tc.name !== 'hp:tc') return;
+          var C = { node: tc, paras: [], bf: attr(tc.a, 'borderFillIDRef'), col: 0, row: 0, cs: 1, rs: 1, w: 0 };
+          tc.kids.forEach(function (k) {
+            if (k.name === 'hp:subList') { C.va = attr(k.a, 'vertAlign'); k.kids.forEach(function (p) { if (p.name === 'hp:p') C.paras.push(walkP(p)); }); }
+            else if (k.name === 'hp:cellAddr') { C.col = +attr(k.a, 'colAddr'); C.row = +attr(k.a, 'rowAddr'); }
+            else if (k.name === 'hp:cellSpan') { C.cs = +attr(k.a, 'colSpan') || 1; C.rs = +attr(k.a, 'rowSpan') || 1; }
+            else if (k.name === 'hp:cellSz') { C.w = +attr(k.a, 'width'); C.h = +attr(k.a, 'height'); }
+          });
+          row.cells.push(C);
+        });
+      });
+      return T;
+    }
+    var body = [];
+    (function top(n) { n.kids.forEach(function (k) { if (k.name === 'hp:p') body.push(walkP(k)); else if (k.name === 'hs:sec') top(k); }); })(root);
+    var page = /<hp:pagePr[^>]*width="(\d+)"[^>]*>\s*<hp:margin[^>]*left="(\d+)"[^>]*right="(\d+)"/.exec(xml);
+    return { xml: xml, body: body, runs: runs, paras: paras, tables: tables, page: page ? { w: +page[1], l: +page[2], r: +page[3] } : { w: 59528, l: 8504, r: 8504 } };
+  }
+  // 글자 모양·문단 모양·칸 바탕색 (화면에서 원본과 비슷하게 보이도록)
+  function styles(header) {
+    var cp = {}, pp = {}, bf = {}, m, re = /<hh:charPr\b([^>]*)>([\s\S]*?)<\/hh:charPr>/g;
+    while ((m = re.exec(header))) cp[attr(m[1], 'id')] = { xml: m[0], size: (+attr(m[1], 'height') || 1000) / 100, color: attr(m[1], 'textColor') || '#000000', bold: /<hh:bold\b/.test(m[2]), italic: /<hh:italic\b/.test(m[2]), under: /<hh:underline\b[^>]*type="(?!NONE)/.test(m[2]) };
+    re = /<hh:paraPr\b([^>]*)>([\s\S]*?)<\/hh:paraPr>/g;
+    while ((m = re.exec(header))) { var al = /<hh:align\b[^>]*horizontal="(\w+)"/.exec(m[2]); pp[attr(m[1], 'id')] = { align: al ? al[1] : 'JUSTIFY' }; }
+    re = /<hh:borderFill\b([^>]*)>([\s\S]*?)<\/hh:borderFill>/g;
+    while ((m = re.exec(header))) { var fc = /<hc:winBrush\b[^>]*faceColor="(#[0-9A-Fa-f]{6})"/.exec(m[2]); bf[attr(m[1], 'id')] = { bg: fc ? fc[1] : '' }; }
+    return { cp: cp, pp: pp, bf: bf };
+  }
+  // 검정도 흰색(장 번호)도 아닌 글자색인지: 양식의 예시·안내 글씨. 고치면 검정으로 바꾼다
+  function isColored(c) { var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c || ''); if (!m) return false; var v = [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)]; return Math.max.apply(null, v) > 48 && Math.min.apply(null, v) < 224; }
+  // 안내용 글자색(파랑)인지. 흰 글자(장 번호)나 검정은 안내 글씨가 아니다
+  function isGuide(c) { var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c || ''); return !!m && parseInt(m[1], 16) <= 96 && parseInt(m[2], 16) <= 96 && parseInt(m[3], 16) >= 176; }
+  // 고친 글자를 원본 XML에 끼워 넣는다. edits = { run번호: 새 글자 }
+  function apply(xml, header, edits) {
+    var doc = parse(xml), st = styles(header), sp = [], segDone = {}, twin = {}, addCp = '';
+    var cnt = +(/<hh:charProperties\b[^>]*itemCnt="(\d+)"/.exec(header) || [0, 0])[1];
+    Object.keys(edits).forEach(function (k) {
+      var R = doc.runs[+k]; if (!R) return;
+      var r = R.node, text = String(edits[k]), same = text === R.text;   // 글자가 그대로면 색만 검정으로
+      var tab = (/<hp:tab\b[^>]*\/>/.exec(xml.slice(r.start, r.end)) || ['<hp:tab width="4000" leader="0" type="1"/>'])[0];
+      var enc = escx(text).replace(/\r?\n/g, '<hp:lineBreak/>').replace(/\t/g, tab);
+      var a = r.a, c = st.cp[R.charPr];
+      // 안내용 색 글자(파란 글씨)를 고치면 검은 글자로 바꾼다. 같은 모양에 색만 검정인 글자 모양을 하나 더 만든다
+      if (text && c && isColored(c.color)) {
+        if (!twin[R.charPr]) { twin[R.charPr] = String(cnt++); addCp += c.xml.replace(/^<hh:charPr\b([^>]*)>/, function (o) { return o.replace(/\sid="[^"]*"/, ' id="' + twin[R.charPr] + '"').replace(/textColor="[^"]*"/, 'textColor="#000000"'); }); }
+        a = a.replace(/charPrIDRef="[^"]*"/, 'charPrIDRef="' + twin[R.charPr] + '"');
+      }
+      var open = '<hp:run' + a + '>';
+      if (same) { if (a !== r.a) sp.push([r.start, r.openEnd, open + (r.self ? '</hp:run>' : '')]); return; }
+      if (!R.ts.length) sp.push([r.start, r.openEnd, open + '<hp:t>' + enc + '</hp:t>' + (r.self ? '</hp:run>' : '')]);
+      else {
+        if (a !== r.a) sp.push([r.start, r.openEnd, open]);
+        R.ts.forEach(function (t, i) { sp.push([t.start, t.end, i ? '<hp:t/>' : '<hp:t>' + enc + '</hp:t>']); });
+      }
+      var P = R.p; if (P.seg && !segDone[P.idx]) { segDone[P.idx] = 1; sp.push([P.seg.start, P.seg.end, '']); }
+    });
+    sp.sort(function (x, y) { return y[0] - x[0]; });
+    sp.forEach(function (s) { xml = xml.slice(0, s[0]) + s[2] + xml.slice(s[1]); });
+    if (addCp) header = header.replace(/(<hh:charProperties\b[^>]*itemCnt=")\d+(")/, '$1' + cnt + '$2').replace('</hh:charProperties>', addCp + '</hh:charProperties>');
+    return { xml: xml, header: header };
+  }
+  // 표 맨 아래에 빈 줄 하나 추가(마지막 줄을 복사해 글자만 비운다)
+  function addRow(xml, tableIdx) {
+    var doc = parse(xml), T = doc.tables[tableIdx]; if (!T || !T.rows.length) return xml;
+    var last = T.rows[T.rows.length - 1], tr = last.node;
+    if (last.cells.some(function (c) { return c.rs > 1; }) || last.cells.reduce(function (n, c) { return n + c.cs; }, 0) !== T.colCnt) return null;
+    var h = Math.max.apply(null, last.cells.map(function (c) { return c.h || 0; }));
+    var row = xml.slice(tr.start, tr.end).replace(/<hp:linesegarray>[\s\S]*?<\/hp:linesegarray>/g, '').replace(/<hp:t>[\s\S]*?<\/hp:t>/g, '<hp:t/>')
+      .replace(/(<hp:cellAddr\b[^>]*rowAddr=")(\d+)(")/g, function (o, a, n, b) { return a + (+n + 1) + b; });
+    var out = xml.slice(0, tr.end) + row + xml.slice(tr.end), t = T.node;
+    var head = xml.slice(t.start, t.openEnd).replace(/rowCnt="\d+"/, 'rowCnt="' + (T.rowCnt + 1) + '"');
+    out = out.slice(0, t.start) + head + out.slice(t.openEnd);
+    // 표 전체 높이도 한 줄만큼 늘린다(표 여는 태그 바로 뒤의 hp:sz)
+    var szAt = t.start + head.length, sz = /^<hp:sz\b[^>]*>/.exec(out.slice(szAt));
+    if (sz) out = out.slice(0, szAt) + sz[0].replace(/height="(\d+)"/, function (o, n) { return 'height="' + (+n + h) + '"'; }) + out.slice(szAt + sz[0].length);
+    return out;
+  }
+  // 파란 안내 글씨로만 된 문단을 지운다(칸에 하나뿐인 문단은 글자만 비운다). 검은 글자와 섞인 문단은 건드리지 않는다
+  function dropGuide(xml, header) {
+    var doc = parse(xml), st = styles(header), sp = [], left = {}, n = 0;
+    doc.paras.forEach(function (P) {
+      var tr = P.runs.filter(function (r) { return r.text.trim(); });
+      if (!tr.length || P.runs.some(function (r) { return r.ctrl; })) return;
+      var blue = function (r) { var c = st.cp[r.charPr]; return c && isGuide(c.color); };
+      if (!tr.every(blue)) {   // 검은 글자와 섞인 줄: 파란 '※ …' 안내만 지운다
+        var hit = tr.filter(function (r) { return blue(r) && /^\s*※/.test(r.text); });
+        hit.forEach(function (R) { R.ts.forEach(function (t) { sp.push([t.start, t.end, '<hp:t/>']); }); });
+        if (hit.length) { n++; if (P.seg) sp.push([P.seg.start, P.seg.end, '']); }
+        return;
+      }
+      var up = P.node.up, key = up.start;
+      if (left[key] === undefined) left[key] = up.kids.filter(function (k) { return k.name === 'hp:p'; }).length;
+      n++;
+      if (left[key] > 1) { left[key]--; sp.push([P.node.start, P.node.end, '']); return; }
+      P.runs.forEach(function (R) { R.ts.forEach(function (t) { sp.push([t.start, t.end, '<hp:t/>']); }); });
+      if (P.seg) sp.push([P.seg.start, P.seg.end, '']);
+    });
+    sp.sort(function (x, y) { return y[0] - x[0]; });
+    sp.forEach(function (s) { xml = xml.slice(0, s[0]) + s[2] + xml.slice(s[1]); });
+    return { xml: xml, count: n };
+  }
+  return { parse: parse, styles: styles, apply: apply, addRow: addRow, dropGuide: dropGuide, isGuide: isGuide };
+})();
+
+// ══════════ 엑셀 양식: 연수원 원본 파일에 값만 넣는다(칸 서식·열 너비·참고 시트는 그대로) ══════════
+var XL = (function () {
+  var NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  function dom(s) { return new DOMParser().parseFromString(s, 'application/xml'); }
+  function ser(d) { var s = new XMLSerializer().serializeToString(d); return /^<\?xml/.test(s) ? s : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + s; }
+  function colNum(ref) { var c = ref.replace(/\d+/g, ''), n = 0; for (var i = 0; i < c.length; i++) n = n * 26 + c.charCodeAt(i) - 64; return n; }
+  function kids(el, name) { return [].filter.call(el.childNodes, function (k) { return k.nodeType === 1 && k.localName === name; }); }
+  function open(b64) {
+    return JSZip.loadAsync(b64, { base64: true }).then(function (zip) {
+      return Promise.all(['xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/sharedStrings.xml'].map(function (f) { return zip.file(f).async('string'); })).then(function (x) {
+        var wb = dom(x[0]), rels = dom(x[1]), paths = {}, ids = {};
+        [].forEach.call(rels.getElementsByTagName('Relationship'), function (r) { ids[r.getAttribute('Id')] = 'xl/' + r.getAttribute('Target').replace(/^\/xl\//, ''); });
+        [].forEach.call(wb.getElementsByTagName('sheet'), function (s) { paths[s.getAttribute('name')] = ids[s.getAttribute('r:id')]; });
+        var cp = wb.getElementsByTagName('calcPr')[0]; if (cp) cp.setAttribute('fullCalcOnLoad', '1');   // 열 때 수식(확인결과)을 다시 계산
+        return { zip: zip, wb: wb, sst: dom(x[2]), paths: paths, strs: {}, sheets: {} };
+      });
+    });
+  }
+  function str(B, text) {
+    if (B.strs[text] !== undefined) return B.strs[text];
+    var root = B.sst.documentElement, n = kids(root, 'si').length, si = B.sst.createElementNS(NS, 'si'), t = B.sst.createElementNS(NS, 't');
+    t.setAttribute('xml:space', 'preserve'); t.textContent = text; si.appendChild(t); root.appendChild(si);
+    root.setAttribute('uniqueCount', n + 1); root.setAttribute('count', (+root.getAttribute('count') || n) + 1);
+    return (B.strs[text] = n);
+  }
+  // spec = { cells: {A1: 값}, start: 첫 데이터 줄, cols: ['B','C',…], rows: [[…]], num: {B: 1}, formula: {J: function (줄) {…}}, dv: 'I' }
+  function fill(B, sheetName, spec) {
+    var path = B.paths[sheetName]; if (!path) throw new Error('양식에 "' + sheetName + '" 시트가 없어요.');
+    return B.zip.file(path).async('string').then(function (x) {
+      var d = dom(x), data = d.getElementsByTagName('sheetData')[0], rowOf = {}, max = 0;
+      kids(data, 'row').forEach(function (r) { var n = +r.getAttribute('r'); rowOf[n] = r; if (n > max) max = n; });
+      var tpl = rowOf[spec.start + 1] || rowOf[spec.start];
+      function cellOf(row, ref) {
+        var cs = kids(row, 'c'), me = colNum(ref);
+        for (var i = 0; i < cs.length; i++) { var k = colNum(cs[i].getAttribute('r')); if (k === me) return cs[i]; if (k > me) break; }
+        var c = d.createElementNS(NS, 'c'); c.setAttribute('r', ref);
+        var like = kids(tpl, 'c').filter(function (t) { return colNum(t.getAttribute('r')) === me; })[0];
+        if (like && like.getAttribute('s')) c.setAttribute('s', like.getAttribute('s'));
+        row.insertBefore(c, cs[i] || null); return c;
+      }
+      function put(c, v, kind) {
+        var hadF = kids(c, 'f').length;
+        kids(c, 'v').concat(kids(c, 'is')).forEach(function (k) { c.removeChild(k); }); c.removeAttribute('t');
+        if (kind === 'f') { if (hadF) return; var f = d.createElementNS(NS, 'f'); f.textContent = v; c.appendChild(f); c.setAttribute('t', 'str'); return; }
+        kids(c, 'f').forEach(function (k) { c.removeChild(k); });
+        if (v === '' || v == null) return;
+        var e = d.createElementNS(NS, 'v');
+        if (kind === 'n' && /^-?\d+(\.\d+)?$/.test(String(v))) e.textContent = String(v); else { c.setAttribute('t', 's'); e.textContent = str(B, String(v)); }
+        c.appendChild(e);
+      }
+      function rowAt(n) {
+        if (rowOf[n]) return rowOf[n];
+        var r = tpl.cloneNode(true); r.setAttribute('r', n);
+        kids(r, 'c').forEach(function (c) { c.setAttribute('r', c.getAttribute('r').replace(/\d+/, n)); [].slice.call(c.childNodes).forEach(function (k) { c.removeChild(k); }); c.removeAttribute('t'); });
+        data.appendChild(r); rowOf[n] = r; max = n; return r;
+      }
+      Object.keys(spec.cells || {}).forEach(function (ref) { put(cellOf(rowOf[+ref.replace(/\D/g, '')], ref), spec.cells[ref]); });
+      (spec.rows || []).forEach(function (vals, i) {
+        var n = spec.start + i, row = rowAt(n);
+        spec.cols.forEach(function (col, j) {
+          if (spec.formula && spec.formula[col]) put(cellOf(row, col + n), spec.formula[col](n), 'f');
+          else put(cellOf(row, col + n), vals[j], spec.num && spec.num[col] ? 'n' : 's');
+        });
+      });
+      // 양식에 미리 들어 있던 예시·연번 가운데 남는 줄은 비운다(수식은 둔다)
+      for (var n = spec.start + (spec.rows || []).length; n <= max; n++) if (rowOf[n]) kids(rowOf[n], 'c').forEach(function (c) {
+        if (spec.cols.indexOf(c.getAttribute('r').replace(/\d+/g, '')) < 0 || kids(c, 'f').length) return;
+        kids(c, 'v').concat(kids(c, 'is')).forEach(function (k) { c.removeChild(k); }); c.removeAttribute('t');
+      });
+      var last = spec.start + (spec.rows || []).length - 1;
+      if (spec.dv) [].forEach.call(d.getElementsByTagName('dataValidation'), function (v) { var m = /^([A-Z]+)(\d+):\1(\d+)$/.exec(v.getAttribute('sqref') || ''); if (m && m[1] === spec.dv && +m[3] < last) v.setAttribute('sqref', m[1] + m[2] + ':' + m[1] + last); });
+      var dim = d.getElementsByTagName('dimension')[0], dm = dim && /^([A-Z]+\d+:[A-Z]+)(\d+)$/.exec(dim.getAttribute('ref') || '');
+      if (dm && +dm[2] < max) dim.setAttribute('ref', dm[1] + max);
+      B.zip.file(path, ser(d));
+    });
+  }
+  function blob(B) {
+    B.zip.file('xl/sharedStrings.xml', ser(B.sst)); B.zip.file('xl/workbook.xml', ser(B.wb));
+    if (B.zip.file('xl/calcChain.xml')) {   // 계산 순서 목록은 엑셀이 열 때 다시 만든다
+      B.zip.remove('xl/calcChain.xml');
+      return Promise.all([B.zip.file('[Content_Types].xml').async('string'), B.zip.file('xl/_rels/workbook.xml.rels').async('string')]).then(function (x) {
+        B.zip.file('[Content_Types].xml', x[0].replace(/<Override[^>]*calcChain[^>]*\/>/, '')); B.zip.file('xl/_rels/workbook.xml.rels', x[1].replace(/<Relationship[^>]*calcChain[^>]*\/>/, ''));
+        return B.zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      });
+    }
+    return B.zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  return { open: open, fill: fill, blob: blob };
+})();
+
+// ══════════ 연수원 제출 서류 ══════════
+var SNU = null, SNU_FILES = {}, HXE = null;
+var FORM_NAMES = { plan: '연수계획서 빈 표준양식', plan1: '2027 1기 운영계획서(작성본)', plan2: '2027 2기 운영계획서(작성본)', planp: '2027 홍보용 계획서(작성본)', result1: '연수결과보고서 양식 1', result2: '연수결과보고서 양식 2', photo: '연수 사진 활용 동의서' };
+function jszip() { return loadJs('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'); }
+function saveBlob(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+function formFile(id) { return SNU_FILES[id] ? Promise.resolve(SNU_FILES[id]) : run('formFile', { id: id }).then(function (r) { return (SNU_FILES[id] = r.b64); }); }
+function dowDate(v, short) { var m = /(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); if (!m) return ''; var d = new Date(+m[1], +m[2] - 1, +m[3]); return (short ? '' : m[1] + '. ') + (+m[2]) + '. ' + (+m[3]) + '.(' + '일월화수목금토'[d.getDay()] + ')'; }
+function snuItems() {
+  var T = SNU.terms, has = function (id) { return SNU.files.some(function (f) { return f.id === id; }); };
+  var plans = T.map(function (t, i) { return { key: 'plan_' + t, t: '연수계획서 ' + t, tag: '필수', d: '연수 승인과 개설(연수원 시스템 세팅)에 필요해요.', hwp: [has('plan' + (i + 1)) ? 'plan' + (i + 1) : '', 'plan'].filter(String) }; });
+  return [
+    { g: '1. 연수 승인 · 개설 단계', items: plans.concat([{ key: 'planp', t: '홍보용 연수계획서', tag: '선택', d: '전국 홍보와 모집에 쓸 별도 계획서예요. 필요할 때만 추가로 보내요.', hwp: [has('planp') ? 'planp' : 'plan'] }]) },
+    { g: '2. 연수 이수인증 단계', note: '이수증 발급과 NEIS 등재에 꼭 필요한 서류 2종이에요. 표준 양식은 바꾸면 안 되고, 내용과 개인정보를 빠짐없이 채워야 해요.',
+      items: [{ key: 'result', t: '연수결과보고서', tag: '필수', d: '양식 1과 양식 2 가운데 하나를 골라 써요. 파란 안내 글씨는 모두 지우고 내요.', hwp: ['result2', 'result1'] }]
+        .concat(T.map(function (t) { return { key: 'roster_' + t, t: '이수생관리부 ' + t, tag: '필수', d: '이수정보확인서와 이수대장이 한 엑셀 파일에 들어 있어요. 최종 이수(Y)로 확정한 분만 들어가요.', xl: 'roster', term: t }; })) },
+    { g: '3. 그 밖의 요청', items: [
+      { key: 'photo', t: '연수 사진 활용 동의서', tag: '회신', d: '결과보고서에 실린 사진 3~4장을 연수원 홈페이지 아카이브에 싣는 데 동의하는 서류예요. 작성해서 연수원에 회신해요.', hwp: ['photo'] },
+      { key: 'targets', t: '연수대상자명단', tag: '필요할 때만', d: '연수원이 소속교에 대상자 안내 공문을 보내야 할 때만 내는 엑셀이에요. 우리 연수는 소속교 수강 협조 공문을 발급하지 않기로 했으니, 연수원이 따로 요청할 때만 받아서 보내세요.', xl: 'targets' },
+      { key: 'appoint', t: '강사 위촉 공문', tag: '필요할 때만', d: '연수원 명의의 위촉 공문이 필요하면 연수원에 따로 요청해요. 강사 자료에서 표를 복사해 메일에 붙이면 돼요.', go: [['tdoc', '강사 자료'], ['mail', '연수원 메일 전송기']] }] }
+  ];
+}
+function renderSnu() {
+  if (HXE) return hxDraw();
+  run('snuBoot').then(function (b) {
+    SNU = b;
+    var tagCls = { '필수': 'b-red', '선택': 'b-gray', '회신': 'b-navy', '필요할 때만': 'b-gray' };
+    var html = '<h2>연수원 제출 서류</h2><p class="sub">서울대 교육연수원이 요구하는 서류를 여기서 만들어 내려받아요. 한글 문서는 연수원 원본 양식에서 글자만 바뀌고, 엑셀은 구글 시트 내용이 연수원 원본 양식 파일에 그대로 들어가요.</p>';
+    snuItems().forEach(function (G) {
+      html += '<h3 class="h3">' + esc(G.g) + '</h3>' + (G.note ? '<p class="muted" style="margin:-4px 0 10px">' + esc(G.note) + '</p>' : '') + '<div class="snu-list">';
+      G.items.forEach(function (it) {
+        var mark = b.marks[it.key] || '', act = '';
+        if (it.hwp) act = it.hwp.map(function (id, i) { return '<button class="btn ' + (i ? 'line' : 'navy') + '" data-new="' + id + '" data-key="' + it.key + '">' + esc(it.hwp.length > 1 || /^plan\d|planp/.test(id) ? FORM_NAMES[id] : '작성하기') + '</button>'; }).join('');
+        if (it.xl) act = (it.term ? '' : '<select data-xterm>' + b.terms.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select>') +
+          '<button class="btn line" data-xfill="' + it.key + '">명단에서 다시 채우기</button><button class="btn navy" data-xget="' + it.key + '">엑셀 받기</button>';
+        if (it.go) act = it.go.map(function (g) { return '<button class="btn line" data-go="' + g[0] + '">' + esc(g[1]) + '</button>'; }).join('');
+        var mine = b.docs.filter(function (d) { return (it.hwp || []).indexOf(d.tpl) >= 0 && (d.key || '') === it.key; });
+        html += '<div class="snu-item' + (mark ? ' done' : '') + '" data-item="' + it.key + '" data-xl="' + (it.xl || '') + '" data-term="' + (it.term || '') + '"><div class="snu-main"><b>' + esc(it.t) + '</b> <span class="badge ' + tagCls[it.tag] + '">' + it.tag + '</span>' + (mark ? ' <span class="badge b-ok">제출 ' + esc(dowDate(mark, true)) + '</span>' : '') + '<p>' + esc(it.d) + '</p>' +
+          (it.xl === 'roster' ? '<div class="snu-meta"><label>확인기간 <input type="text" data-conf value="' + esc(b.confirm[it.term] || dotPeriod(b.periods[it.term])) + '"></label><label>담당자 <input type="text" data-mgr value="' + esc(b.manager) + '" placeholder="이름"></label></div>' : '') +
+          '<div class="snu-out" data-out></div>' +
+          mine.map(function (d) { return '<div class="snu-doc"><button class="lk" data-open="' + esc(d.id) + '">' + esc(d.title) + '</button><span class="muted">' + esc(d.at) + ' 저장</span></div>'; }).join('') +
+          '</div><div class="snu-act">' + act + '<label class="snu-sub">제출일 <input type="date" data-mark="' + it.key + '" value="' + esc(mark) + '"></label></div></div>';
+      });
+      html += '</div>';
+    });
+    $('#main').innerHTML = html;
+    $$('[data-new]').forEach(function (x) { x.onclick = function () { hxOpen(x.dataset.new, '', x.dataset.key); }; });
+    $$('[data-open]').forEach(function (x) { x.onclick = function () { hxOpen('', x.dataset.open); }; });
+    $$('[data-go]').forEach(function (x) { x.onclick = function () { go(x.dataset.go); }; });
+    $$('[data-mark]').forEach(function (x) { x.onchange = function () { run('snuMark', { key: x.dataset.mark, value: x.value }).then(function () { toast(x.value ? '제출일을 적었어요.' : '제출 표시를 지웠어요.'); renderSnu(); }); }; });
+    $$('[data-xfill]').forEach(function (x) { x.onclick = function () { if (confirm('신청자 명단에서 다시 채울까요? 구글 시트 탭에서 손으로 고친 내용은 지워져요.')) snuExcel(x, true, false); }; });
+    $$('[data-xget]').forEach(function (x) { x.onclick = function () { snuExcel(x, false, true); }; });
+  });
+}
+function dotPeriod(v) { var p = String(v || '').split('~'); return p.length === 2 ? p[0].trim().replace(/-/g, '.') + '.~' + p[1].trim().replace(/-/g, '.') + '.' : ''; }
+// 엑셀 서류: 구글 시트 탭을 읽어(없으면 만들고) 연수원 양식 파일에 넣어 내려받는다
+function snuExcel(btn, refresh, download) {
+  var box = btn.closest('.snu-item'), kind = box.dataset.xl, term = box.dataset.term || $('[data-xterm]', box).value, out = $('[data-out]', box);
+  var kinds = kind === 'roster' ? ['confirm', 'ledger'] : ['targets'], label = { confirm: '이수정보확인서', ledger: '이수대장', targets: '연수대상자명단' };
+  btn.disabled = true; out.innerHTML = '<span class="muted">구글 시트를 읽는 중…</span>';
+  var meta = kind === 'roster' ? run('snuMeta', { term: term, confirm: $('[data-conf]', box).value, manager: $('[data-mgr]', box).value }) : Promise.resolve();
+  meta.then(function () { return kinds.reduce(function (ch, k) { return ch.then(function (acc) { return run('snuSheet', { kind: k, term: term, refresh: refresh }).then(function (r) { acc[k] = r; return acc; }); }); }, Promise.resolve({})); }).then(function (R) {
+    var first = R[kinds[0]], warn = (R.confirm && R.confirm.dups && R.confirm.dups.length) ? '<p class="mail-att"><b>같은 사람이 두 번 들어간 것 같아요:</b> ' + esc(R.confirm.dups.join(', ')) + '</p>' : '';
+    out.innerHTML = warn + '<b>' + esc(term) + ' ' + first.count + '명</b> · ' + kinds.map(function (k) { return '<a href="' + esc(R[k].url) + '" target="_blank" rel="noopener">구글 시트 ‘' + esc(R[k].tab) + '’ 열기</a>'; }).join(' · ') + '<br><span class="muted">구글 시트에서 고치면 다음에 받는 엑셀에 그대로 들어가요.</span>';
+    if (!download) { toast(term + ' ' + first.count + '명을 구글 시트에 채웠어요.'); return; }
+    if (!first.count) { toast(term + (kind === 'roster' ? ' 이수 확정자가 아직 없어요. 출결 · 이수 판정에서 먼저 확정해 주세요.' : ' 입금 확정자가 아직 없어요.'), 5000); return; }
+    return Promise.all([jszip(), formFile(kind === 'roster' ? 'xl_roster' : 'xl_targets')]).then(function (x) { return XL.open(x[1]); }).then(function (B) {
+      var m = first.meta, body = function (k) { return R[k].rows.slice(1); };
+      if (kind === 'targets') return XL.fill(B, '연수확정대상자', { cells: { A1: '[' + m.course + ' ' + term + '] 연수참여 확정자 명단', A2: '(연수기간 ' + m.period + ')' }, start: 5, cols: ['A', 'B', 'C', 'D', 'E'], num: { A: 1 }, rows: body('targets') }).then(function () { return B; });
+      return XL.fill(B, '이수정보확인서(제출필수)', { cells: { C3: m.course + ' (' + term + ')', C4: m.confirm, C5: (m.manager || '') + '      (서명)' }, start: 9, cols: ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'], num: { B: 1 }, dv: 'I',
+        formula: { J: function (n) { return 'IF(I' + n + '="☑","확인 완료","")'; } }, rows: body('confirm') })
+        .then(function () { return XL.fill(B, '이수대장(제출필수)', { start: 2, cols: 'ABCDEFGHIJKLMNOPQRSTU'.split(''), rows: body('ledger') }); }).then(function () { return B; });
+    }).then(XL.blob).then(function (bl) {
+      saveBlob(bl, (kind === 'roster' ? '이수생관리부_' : '연수대상자명단_') + first.meta.course.replace(/\s/g, '') + '_' + term + '.xlsx');
+      toast('연수원 양식 그대로 내려받았어요. ' + first.count + '명', 4000);
+    });
+  }).catch(function (e) { out.innerHTML = '<span class="badge b-red">' + esc(e && e.message || e) + '</span>'; }).then(function () { btn.disabled = false; });
+}
+
+// ───── 한글 양식 편집 화면 ─────
+function hxOpen(tpl, docId, key) {
+  $('#main').innerHTML = '<div class="loading">양식을 여는 중…</div>';
+  var doc = docId ? run('formDocGet', { id: docId }) : Promise.resolve(null);
+  Promise.all([jszip(), doc]).then(function (x) {
+    var d = x[1]; tpl = d ? d.tpl.split('|')[0] : tpl; key = d ? (d.tpl.split('|')[1] || '') : key;
+    return formFile(tpl).then(function (b64) { return JSZip.loadAsync(b64, { base64: true }); }).then(function (zip) {
+      var parts = d ? JSZip.loadAsync(d.b64, { base64: true }).then(function (z) { return Promise.all([z.file('s').async('string'), z.file('h').async('string')]); })
+        : Promise.all([zip.file('Contents/section0.xml').async('string'), zip.file('Contents/header.xml').async('string')]);
+      return parts.then(function (p) {
+        var term = (/_(.+)$/.exec(key || '') || [])[1] || (/^plan(\d)$/.exec(tpl) ? SNU.terms[+RegExp.$1 - 1] : '');
+        HXE = { id: docId || '', tpl: tpl, key: key || '', zip: zip, xml: p[0], header: p[1], edits: {}, dirty: false, term: term || (tpl === 'photo' ? '' : SNU.terms[0]),
+          title: d ? d.title : FORM_NAMES[tpl].replace(/\(작성본\)| 빈 표준양식/g, '') + (/^result/.test(tpl) ? '' : '') };
+        hxDraw();
+      });
+    });
+  }).catch(function (e) { $('#main').innerHTML = '<div class="card empty">양식을 열지 못했어요. ' + esc(e && e.message || e) + '</div>'; });
+}
+function hxCommit() {
+  if (!Object.keys(HXE.edits).length) return;
+  var o = HX.apply(HXE.xml, HXE.header, HXE.edits); HXE.xml = o.xml; HXE.header = o.header; HXE.edits = {}; HXE.dirty = true;
+}
+function hxHtml() {
+  var doc = HX.parse(HXE.xml), st = HX.styles(HXE.header), AL = { CENTER: 'center', RIGHT: 'right', LEFT: 'left' }, px = function (u) { return Math.round(u / 75); };
+  function P(p) {
+    var h = '<div class="hx-p" style="text-align:' + (AL[(st.pp[p.paraPr] || {}).align] || 'justify') + '">', hasText = p.runs.some(function (r) { return r.text; }), blank = false;
+    p.runs.forEach(function (R) {
+      R.tables.forEach(function (t) { h += T(t); });
+      (R.extra || []).forEach(function (q) { h += P(q); });
+      if (R.pic) h += '<span class="hx-pic">그림</span>';
+      if (!(R.text || (!R.ctrl && !hasText && !blank))) return;
+      if (!R.text) blank = true;
+      var c = st.cp[R.charPr] || { size: 10, color: '#000000' }, g = HX.isGuide(c.color);
+      h += '<span class="hx-r' + (g ? ' hx-g' : '') + '" contenteditable="plaintext-only" spellcheck="false" data-r="' + R.idx + '" style="font-size:' + (c.size * 1.3333).toFixed(1) + 'px;color:' + (/^#fff/i.test(c.color) ? '#fff' : c.color) + ';' + (c.bold ? 'font-weight:700;' : '') + (c.italic ? 'font-style:italic;' : '') + (c.under ? 'text-decoration:underline;' : '') + '">' + esc(R.text) + '</span>';
+    });
+    return h + '</div>';
+  }
+  function T(t) {
+    var w = t.rows[0] ? t.rows[0].cells.reduce(function (n, c) { return n + c.w; }, 0) : 0;
+    var h = '<div class="hx-tw"><table class="hx-t" style="width:' + px(w) + 'px">';
+    t.rows.forEach(function (r) {
+      h += '<tr>' + r.cells.map(function (c) {
+        var bg = (st.bf[c.bf] || {}).bg;
+        return '<td' + (c.cs > 1 ? ' colspan="' + c.cs + '"' : '') + (c.rs > 1 ? ' rowspan="' + c.rs + '"' : '') + ' style="width:' + px(c.w) + 'px;' + (bg && !/^#fff/i.test(bg) ? 'background:' + bg + ';' : '') + 'vertical-align:' + (c.va === 'TOP' ? 'top' : c.va === 'BOTTOM' ? 'bottom' : 'middle') + '">' + c.paras.map(P).join('') + '</td>';
+      }).join('') + '</tr>';
+    });
+    return h + '</table>' + (t.rowCnt > 1 && t.colCnt > 1 ? '<button class="hx-add" data-t="' + t.idx + '" title="표 맨 아래에 빈 줄을 하나 더해요">+ 줄 추가</button>' : '') + '</div>';
+  }
+  return { html: doc.body.map(P).join(''), pad: px(doc.page.l), w: px(doc.page.w), guides: doc.runs.filter(function (r) { return r.text.trim() && HX.isGuide((st.cp[r.charPr] || {}).color); }).length };
+}
+function hxDraw() {
+  var e = HXE, keep = window.scrollY, r = hxHtml(), auto = /^(result|photo)/.test(e.tpl);
+  $('#main').innerHTML = '<div class="toolbar hx-bar"><button class="btn line" id="hBack">← 목록</button><input type="text" id="hTitle" class="grow" value="' + esc(e.title) + '" placeholder="문서 제목 (파일 이름이 돼요)">' +
+    (auto ? '<select id="hTerm">' + (e.tpl === 'photo' ? '<option value="">1·2기 전체</option>' : '') + SNU.terms.map(function (t) { return '<option' + (t === e.term ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select><button class="btn line" id="hAuto">연수 정보 자동 채우기</button>' : '') +
+    (r.guides ? '<button class="btn line" id="hGuide">파란 안내문 지우기</button>' : '') +
+    (e.id ? '<button class="btn red sm" id="hDel">삭제</button>' : '') + '<button class="btn line" id="hSave">저장</button><button class="btn navy" id="hGet">한글 파일 받기</button></div>' +
+    '<p class="muted hx-tip">칸을 눌러 바로 고치세요. 글자만 바뀌고 표·글꼴·여백은 연수원 원본 그대로 저장돼요. 화면은 편집용이라 실제 쪽 모양과 조금 달라 보일 수 있어요.' + (r.guides ? ' <b class="hx-gl">파란 글씨 ' + r.guides + '곳</b>은 고치면 검은 글자가 돼요.' : '') + '</p>' +
+    '<div class="hx-gbar" id="hGbar" hidden>파란 안내 글씨예요. <button class="btn sm line" id="hKeep">이대로 검은 글자로</button><button class="btn sm line" id="hWipe">지우기</button></div>' +
+    '<div class="hx-wrap"><div class="hx-paper" id="hPaper" style="width:' + r.w + 'px;padding:60px ' + r.pad + 'px">' + r.html + '</div></div>';
+  window.scrollTo(0, keep);
+  var paper = $('#hPaper'), cur = null;
+  paper.addEventListener('input', function (ev) { var s = ev.target.closest && ev.target.closest('.hx-r'); if (!s) return; e.edits[s.dataset.r] = s.textContent; e.dirty = true; if (s.classList.contains('hx-g')) { s.classList.remove('hx-g'); s.style.color = '#000'; $('#hGbar').hidden = true; } });
+  paper.addEventListener('focusin', function (ev) { var s = ev.target.closest && ev.target.closest('.hx-r'); cur = s; $('#hGbar').hidden = !(s && s.classList.contains('hx-g')); });
+  paper.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('.hx-add'); if (!b) return;
+    hxCommit(); var x = HX.addRow(e.xml, +b.dataset.t);
+    if (!x) return toast('이 표는 아래 줄이 합쳐져 있어서 여기서는 줄을 더할 수 없어요. 내려받은 뒤 한글에서 더해 주세요.', 5000);
+    e.xml = x; e.dirty = true; hxDraw();
+  });
+  $('#hKeep').onmousedown = function (ev) { ev.preventDefault(); if (!cur) return; e.edits[cur.dataset.r] = cur.textContent; e.dirty = true; cur.classList.remove('hx-g'); cur.style.color = '#000'; $('#hGbar').hidden = true; };
+  $('#hWipe').onmousedown = function (ev) { ev.preventDefault(); if (!cur) return; cur.textContent = ''; e.edits[cur.dataset.r] = ''; e.dirty = true; cur.classList.remove('hx-g'); $('#hGbar').hidden = true; };
+  $('#hTitle').oninput = function () { e.title = this.value; };
+  if ($('#hTerm')) $('#hTerm').onchange = function () { e.term = this.value; };
+  if ($('#hAuto')) $('#hAuto').onclick = function () { hxCommit(); var n = hxAuto(); hxCommit(); hxDraw(); toast(n ? n + '곳을 채웠어요. 내용을 한 번 확인해 주세요.' : '채울 수 있는 칸을 찾지 못했어요.', 4000); };
+  if ($('#hGuide')) $('#hGuide').onclick = function () {
+    if (!confirm('파란 글씨로만 된 안내 문단과 예시를 모두 지울까요? 검은 글자와 섞인 줄에서는 ※ 안내만 지워요.')) return;
+    hxCommit(); var o = HX.dropGuide(e.xml, e.header); e.xml = o.xml; e.dirty = true; hxDraw(); toast('안내 문단 ' + o.count + '곳을 지웠어요.');
+  };
+  $('#hBack').onclick = function () { if (e.dirty && !confirm('저장하지 않은 내용이 있어요. 목록으로 갈까요?')) return; HXE = null; renderSnu(); };
+  $('#hSave').onclick = function () { var b = this; b.disabled = true; hxSave().then(function () { toast('저장했어요.'); hxDraw(); }).catch(function () { b.disabled = false; }); };
+  $('#hGet').onclick = function () {
+    hxCommit();
+    e.zip.file('mimetype', 'application/hwp+zip', { compression: 'STORE' }); e.zip.file('Contents/section0.xml', e.xml); e.zip.file('Contents/header.xml', e.header);
+    e.zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/hwp+zip' }).then(function (bl) { saveBlob(bl, (e.title || '문서').replace(/[\\/:*?"<>|]/g, ' ').trim() + '.hwpx'); toast('한글 파일로 내려받았어요. 한글에서 열어 마지막으로 확인해 주세요.', 4000); });
+  };
+  if ($('#hDel')) $('#hDel').onclick = function () { if (!confirm('저장한 이 문서를 지울까요?')) return; run('formDocDel', { id: e.id }).then(function () { HXE = null; toast('지웠어요.'); renderSnu(); }); };
+}
+function hxSave() {
+  var e = HXE; hxCommit();
+  var z = new JSZip(); z.file('s', e.xml); z.file('h', e.header);
+  return z.generateAsync({ type: 'base64', compression: 'DEFLATE', compressionOptions: { level: 9 } }).then(function (b64) {
+    return run('formDocSave', { id: e.id, tpl: e.tpl + (e.key ? '|' + e.key : ''), title: e.title, b64: b64 });
+  }).then(function (r) { e.id = r.id; e.dirty = false; });
+}
+// 연수 정보 자동 채우기: 양식의 항목 이름을 찾아 그 뒤 칸에 설정·통계 값을 넣는다. 못 찾은 칸은 건드리지 않는다
+function hxAuto() {
+  var e = HXE, B = SNU, d = HX.parse(e.xml), st = HX.styles(e.header), E = e.edits, n = 0, terms = e.term ? [e.term] : B.terms;
+  var set = function (R, v) { if (R && v !== '' && v != null && (R.text !== v || HX.isGuide((st.cp[R.charPr] || {}).color))) { E[R.idx] = v; n++; } };
+  var ptext = function (p) { return p.runs.map(function (r) { return r.text; }).join(''); };
+  var per = function (t, long) { var p = String(B.periods[t] || '').split('~'); return p.length === 2 ? dowDate(p[0]) + ' ~ ' + dowDate(p[1], !long) : ''; };
+  var sum = function (k) { return terms.reduce(function (a, t) { return a + (((B.report.by || {})[t] || {})[k] || 0); }, 0); };
+  var lec = terms.length === 1 ? (B.sched[terms[0]] || []) : [], days = {}, hours = 0;
+  lec.forEach(function (x) { days[x.date] = 1; hours += +x.h || 0; });
+  var course = B.course + (terms.length === 1 && B.terms.length > 1 ? ' (' + terms[0] + ')' : ''), period = terms.map(function (t) { return per(t); }).filter(String).join(', ');
+  var today = kstToday(), tm = /(\d{4})-(\d{2})-(\d{2})/.exec(today);
+  // "항목 : 값" 한 줄: 쌍점까지는 두고 그 뒤를 값으로 바꾼다
+  function after(re, v) {
+    if (v === '' || v == null) return;
+    var p = d.paras.filter(function (q) { return re.test(ptext(q)) && !q.runs.some(function (r) { return r.ctrl; }); })[0]; if (!p) return;
+    var tr = p.runs.filter(function (r) { return r.text; }), acc = '', i = 0;
+    for (; i < tr.length; i++) { acc += tr[i].text; if (/[:：]/.test(tr[i].text)) break; }
+    if (i >= tr.length) return;
+    var label = tr[i].text.replace(/([:：])[\s\S]*$/, '$1 ');
+    if (i === tr.length - 1) { set(tr[i], label + v); return; }
+    if (tr[i].text !== label) { E[tr[i].idx] = label; }
+    E[tr[i + 1].idx] = v; n++;
+    tr.slice(i + 2).forEach(function (r) { E[r.idx] = ''; });
+  }
+  // 칸 하나를 값으로: 첫 글자 묶음에 넣고 그 칸의 나머지 글자는 비운다
+  function cell(c, v) { if (!c || !c.paras[0]) return; var f = c.paras[0].runs[0]; c.paras.forEach(function (p) { p.runs.forEach(function (r) { if (r !== f && r.text) E[r.idx] = ''; }); }); if (v === '' && f.text) E[f.idx] = ''; set(f, v); }
+  function cellAfter(label) {
+    for (var a = 0; a < d.tables.length; a++) for (var b = 0; b < d.tables[a].rows.length; b++) { var cs = d.tables[a].rows[b].cells;
+      for (var c = 0; c < cs.length - 1; c++) if (cs[c].paras.some(function (p) { return ptext(p).replace(/\s/g, '') === label.replace(/\s/g, ''); })) return cs[c + 1].paras[0].runs[0]; }
+  }
+  d.runs.forEach(function (R) { var t = R.text.trim(); if (!HX.isGuide((st.cp[R.charPr] || {}).color)) return; if (t === '연수명') set(R, B.course + (R.text !== t ? ' ' : '')); if (t === '귀 기관' || t === '귀 기관명') set(R, B.org); });
+  if (e.tpl === 'photo') {
+    set(cellAfter('연수명'), B.course + (B.terms.length > 1 && terms.length > 1 ? ' (' + terms.join('·') + ')' : terms.length === 1 ? ' (' + terms[0] + ')' : ''));
+    set(cellAfter('연수 기간'), terms.map(function (t) { return (terms.length > 1 ? t + ' ' : '') + per(t); }).join(' / '));
+    set(cellAfter('연수 운영·진행 기관'), B.org);
+    d.paras.forEach(function (p) { var tr = p.runs.filter(function (r) { return r.text; });
+      if (/성\s*명\s*[:：]/.test(tr[0] ? tr[0].text : '') && tr[1] && B.manager) set(tr[1], '   ' + B.manager + '   ');
+      if (/연락처\s*[:：]/.test(tr[0] ? tr[0].text : '') && tr[1] && B.mail) set(tr[1], ' ' + B.mail + ' ');
+      if (tr.length === 1 && /^\d{4}년\s+월\s+일$/.test(tr[0].text.trim()) && tm) set(tr[0], tm[1] + '년  ' + (+tm[2]) + '월  ' + (+tm[3]) + '일'); });
+    return n;
+  }
+  var dn = Object.keys(days).length, paid = sum('입금'), fee = sum('입금액');
+  after(/연수종별\s*[:：]/, '직무연수');
+  after(/과\s*정\s*명\s*[:：]/, course); after(/□\s*연\s*수\s*명\s*[:：]/, course);
+  after(/연수기간\s*[:：]/, period + (dn ? ' (' + dn + '일 총 ' + hours + '시간)' : ''));
+  after(/시\s+수\s*[:：]/, hours ? hours + ' (총 ' + (B.minutes || hours * 60) + '분)' : '');
+  after(/연수대상\s*[:：]/, '전국 유·초·중·고 교원 ' + (sum('신청') + sum('취소') || '') + '명');
+  var yr = (/(\d{4})/.exec(B.periods[terms[0]] || '') || [])[1];
+  if (yr) d.runs.forEach(function (R) { if (/^202\s+년\s*$/.test(R.text)) set(R, yr + '년 '); });
+  after(/연수장소\s*[:：]/, '온라인(Zoom 실시간 쌍방향)');
+  after(/연수형태\s*[:：]/, /result2/.test(e.tpl) ? '비대면' : '직무연수(비대면)');
+  after(/연\s*수\s*비\s*[:：]/, fee ? '총 ' + fee.toLocaleString('ko-KR') + '원 (1인 ' + (B.fee || 0).toLocaleString('ko-KR') + '원 × ' + paid + '명)' : '');
+  after(/주최\s*(및|\/)\s*주관\s*[:：]/, (B.org ? B.org + ' · ' : '') + '서울대학교 사범대학 교육연수원');
+  after(/보고일시?\s*[:：]/, tm ? tm[1] + '. ' + (+tm[2]) + '. ' + (+tm[3]) + '.' : '');
+  // 이수결과 표: 신청 인원 · 이수 · 미이수 · 취소(중도포기) · 시수미달 · 계
+  var cancel = sum('취소'), fail = sum('미이수'), vals = [sum('신청') + cancel, sum('이수'), cancel + fail, cancel, fail, cancel + fail];
+  d.tables.forEach(function (T) {
+    if (!T.rows.some(function (r) { return r.cells.some(function (c) { return ptext(c.paras[0] || { runs: [] }).trim() === '시수미달'; }); })) return;
+    var last = T.rows[T.rows.length - 1].cells; if (last.length !== 6 || !sum('이수')) return;
+    last.forEach(function (c, i) { set(c.paras[0].runs[0], vals[i] + '명'); });
+  });
+  // 교육과정 표: 교과목 · 강사명 · 시수 (합쳐진 칸은 있는 칸만 채운다)
+  d.tables.forEach(function (T) {
+    if (!lec.length || !T.rows[0] || !T.rows[0].cells.some(function (c) { return ptext(c.paras[0] || { runs: [] }).replace(/\s/g, '') === '교과목'; })) return;
+    var rows = T.rows.slice(1, -1), at = function (r, col) { var c = r.cells.filter(function (x) { return x.col === col; })[0]; return c && c.paras[0] && c.paras[0].runs[0]; };
+    var use = lec.slice(0, rows.length), hcell = null, hs = [];
+    use.forEach(function (x, i) {
+      set(at(rows[i], 1), x.title); set(at(rows[i], 2), x.who);
+      // 시수 칸이 두 줄에 걸쳐 합쳐져 있으면 그 칸에 줄을 바꿔 차례로 적는다
+      if (at(rows[i], 3)) { if (hcell) set(hcell, hs.join('\n')); hcell = at(rows[i], 3); hs = []; }
+      hs.push(String(x.h));
+    });
+    if (hcell) set(hcell, hs.join('\n'));
+    var tot = T.rows[T.rows.length - 1].cells.filter(function (c) { return /^\d+$/.test(ptext(c.paras[0] || { runs: [] }).trim()); })[0];
+    if (tot) set(tot.paras[0].runs[0], String(hours));
+  });
+  // 세부 일정 표: 일자 칸 하나가 하루. 그날 강의를 시간 칸 순서대로 넣고, 칸이 모자라면 마지막 칸에 줄을 바꿔 이어 적는다
+  d.tables.forEach(function (T) {
+    var head = T.rows[0] ? T.rows[0].cells.map(function (c) { return ptext(c.paras[0] || { runs: [] }).replace(/\s/g, ''); }).join('|') : '';
+    if (!lec.length || head !== '일자|시간|내용|시수') return;
+    var dates = Object.keys(days).sort(), body = T.rows.slice(1, -1), g = -1, slots = [];
+    body.forEach(function (r, ri) {
+      var c0 = r.cells.filter(function (c) { return c.col === 0; })[0], c1 = r.cells.filter(function (c) { return c.col === 1; })[0];
+      if (c0) { g++; slots[g] = { day: c0, times: [] }; }
+      if (g < 0) return;
+      if (c1) slots[g].times.push({ time: c1, body: [], hour: null });
+      var cur = slots[g].times[slots[g].times.length - 1]; if (!cur) return;
+      r.cells.forEach(function (c) { if (c.col === 2) cur.body.push(c); if (c.col === 3 && !cur.hour) cur.hour = c; });
+    });
+    slots.forEach(function (sl, i) {
+      var first = sl.day.paras[0].runs[0];
+      sl.day.paras.forEach(function (p, pi) { p.runs.forEach(function (r) { if (r.text && r !== first) E[r.idx] = ''; }); });
+      if (!dates[i]) { if (first.text) { E[first.idx] = ''; n++; } return; }
+      var m = /(\d{4})-(\d{2})-(\d{2})/.exec(dates[i]);
+      set(first, '(' + (i + 1) + '일차)\n' + (+m[2]) + '월 ' + (+m[3]) + '일(' + '일월화수목금토'[new Date(+m[1], +m[2] - 1, +m[3]).getDay()] + ')');
+      var L = lec.filter(function (x) { return x.date === dates[i]; }), K = sl.times.length;
+      sl.times.forEach(function (tc, k) {
+        var mine = k < K - 1 ? L.slice(k, k + 1) : L.slice(k); if (!mine.length) return;
+        var one = function (x) { return x.title + (x.who ? ' (' + x.who + ')' : ''); };
+        cell(tc.time, mine.map(function (x) { return x.from + '~' + x.to; }).join('\n'));
+        if (tc.body.length >= mine.length) mine.forEach(function (x, j) { cell(tc.body[j], one(x)); });
+        else if (tc.body[0]) { cell(tc.body[0], mine.map(one).join('\n')); tc.body.slice(1).forEach(function (c) { cell(c, ''); }); }
+        if (tc.hour) cell(tc.hour, mine.map(function (x) { return String(x.h); }).join('\n'));
+      });
+    });
+    var tot = T.rows[T.rows.length - 1].cells; set(tot[tot.length - 1].paras[0].runs[0], String(hours));
+  });
+  return n;
+}
+
 // ───── 미리보기용 예시 데이터 (구글 밖에서 열 때만) ─────
 function MOCK(a, p) {
   var names = ['김하늘', '이도윤', '박서연', '최지우', '정민준', '강예린', '조현우', '윤서아', '장도현', '임채원', '한지민', '오세훈'];
@@ -1945,6 +2494,17 @@ function MOCK(a, p) {
     tsched: [{ date: '2027-01-25', dow: '월', start: '13:00', end: '15:00', term: '1기', who: '박성춘 교수님', org: '', topic: '연구하는 교사의 길', note: '대면' }, { date: '2027-01-25', dow: '월', start: '15:00', end: '18:00', term: '1기', who: '이대형', org: '', topic: '디지털교육 연구대회의 실제', note: '' }, { date: '2027-01-26', dow: '화', start: '13:00', end: '15:00', term: '1기', who: '미정', topic: '수업혁신 사례 연구 (초등)', note: '' }],
     ops: { T01: [{ date: '2026-11-23' }], T04: [{ date: '2026-11-27' }], T05: [{ date: '2026-12-01' }], T09: [{ date: '2026-12-11' }], T21: [{ date: '2026-12-14' }], T22: [{ date: '2026-12-21' }], T27: [{ date: '2026-12-28' }], T29: [{ date: '2026-12-28' }], T41: [{ date: '2027-02-12' }], T43: [{ date: '2027-02-26' }] },
     log: [{ at: '2026-11-19 10:00', dir: '보냄', kind: '개설 협조 · 역할 분담 확인', subject: '[연구하는 교사되기 2027] 직무연수 개설 협조 요청 및 운영 사항 확인' }] };
+  if (a === 'snuBoot') return { files: Object.keys(window.TEST_FILES || { plan: 1, plan1: 1, plan2: 1, planp: 1, result1: 1, result2: 1, photo: 1, xl_roster: 1, xl_targets: 1 }).map(function (k) { return { id: k, name: k }; }), docs: window.TEST_DOCS || [], marks: { 'plan_1기': '2026-11-23', 'plan_2기': '2026-11-23' }, terms: ['1기', '2기'], periods: { '1기': '2027-01-11~2027-01-13', '2기': '2027-02-01~2027-02-03' }, confirm: {}, report: MOCK('report'), course: '연구하는 교사되기', org: '㈜예시컨설팅', manager: '김햇살', mail: 'gottkf1208@snu.ac.kr', minutes: '900', fee: 100000, ssUrl: '#',
+    sched: { '1기': MOCK('assignGet').slots.filter(function (x) { return x.term === '1기'; }).map(function (x) { return { date: x.date, dow: x.dow, from: x.start, to: x.end, h: x.hours, title: x.title, who: x.who }; }), '2기': [] } };
+  if (a === 'snuSheet') { var N = window.TEST_N || 12, mk = function (i) { return { n: '김이박최정강조윤장임'[i % 10] + '하늘' + i, b: '19' + (70 + i % 29) + '-0' + (1 + i % 9) + '-1' + (i % 9), neis: 'J' + (100000000 + i), sc: '예시' + i + '초등학교', sd: ['경기', '서울', '전남'][i % 3], ph: '010-1234-' + (1000 + i) }; }, L = []; for (var i = 0; i < N; i++) L.push(mk(i));
+    var rows = p.kind === 'confirm' ? [['연번', '성명(가나다순)', '생년월일', 'NEIS 개인번호', '소속학교명', '소속교육청', '연락처', '본인 확인', '확인결과']].concat(L.map(function (x, i) { return [String(i + 1), x.n, x.b.replace(/-/g, '').slice(2), x.neis, x.sc, x.sd, x.ph, '☑', '확인 완료']; }))
+      : p.kind === 'ledger' ? [['오류여부']].concat(L.map(function (x, i) { return ['', '', String(i + 1), x.n, x.neis, '2027', '010', '02', '01', '900', 'Y', '연구하는 교사되기', 'C', '20270111', '20270113', x.sc, x.b.replace(/-/g, '.'), '', '', '', '']; }))
+      : [['연번', '소속청(지역명)', '이름', '소속기관명', '비고(기타)']].concat(L.map(function (x, i) { return [String(i + 1), x.sd, x.n, x.sc, i === 3 ? '1995.10.20.생' : '']; }));
+    return { rows: rows, count: N, url: '#', tab: '제출_' + p.kind + '_' + p.term, dups: [], meta: { course: '연구하는 교사되기', term: p.term, period: '2027.01.11.~2027.01.13.', manager: '김햇살', confirm: '2027.01.11.~2027.01.13.' } }; }
+  if (a === 'formFile') return { ok: true, b64: (window.TEST_FILES || {})[p.id] };
+  if (a === 'formDocSave') { window.TEST_SAVED = p; return { ok: true, id: p.id || 'H1' }; }
+  if (a === 'formDocGet') return window.TEST_SAVED;
+  if (a === 'snuMark' || a === 'snuMeta' || a === 'formDocDel') return { ok: true };
   if (a === 'mailLog' || a === 'setSetting' || a === 'save') return { ok: true };
   if (a === 'docs') return [{ id: 'D1', kind: '공문', title: '2027년 연구하는 교사되기 직무연수 운영 협력 계약 체결 요청의 건', at: '2026-11-19 16:10' }];
   if (a === 'docTpls') return window.TEST_TPLS || [{ kind: '계약서', t: '연수 운영 협력 계약서', d: '키인컨설팅 – 교사크리에이터협회 · 15개 조항', data: { title: '연수 운영 협력 계약서', intro: '{{갑_상호}}(이하 “갑”)과 {{을_상호}}(이하 “을”)는 「{{연수명}}」의 운영에 관하여 다음과 같이 계약을 체결한다.',
