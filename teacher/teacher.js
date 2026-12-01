@@ -36,7 +36,7 @@
   function renderLogin(err) {
     $('#who').textContent = ''; $('#logout').hidden = true;
     $('#app').innerHTML = '<form class="login" id="lf"><img src="../assets/img/qk-teacher.webp" alt="">' +
-      '<h1>강사 페이지</h1><p>운영팀이 보내 드린 링크로 들어오시면 바로 열려요.<br>링크가 없다면 이름과 접속 코드를 넣어 주세요.</p>' +
+      '<h1>강사 로그인</h1><p>운영팀이 보내 드린 링크로 들어오시면 바로 열려요.<br>링크가 없다면 이름과 접속 코드를 넣어 주세요.</p>' +
       '<label for="ln">이름</label><input id="ln" autocomplete="name" placeholder="홍길동">' +
       '<label for="lk">접속 코드</label><input id="lk" autocomplete="off" autocapitalize="none" placeholder="운영팀이 보내 드린 8자리 코드">' +
       '<p class="err" id="le">' + esc(err || '') + '</p><button class="btn" type="submit">들어가기</button></form>';
