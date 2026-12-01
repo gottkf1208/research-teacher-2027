@@ -85,6 +85,9 @@ window.SchedAdmin = (function () {
     call('schedGet').then(load);
   }
   function load(r) {
+    var ord = function (o) { var n = {}; Object.keys(o || {}).sort().forEach(function (k) { n[k] = o[k]; }); return n; };   // google.script.run은 객체 키 순서를 지켜 주지 않아 기수 순으로 다시 놓는다
+    r.base.arr = ord(r.base.arr); r.base.days = ord(r.base.days);
+    ['draft', 'final'].forEach(function (k) { if (r[k] && r[k].arr) r[k].arr = ord(r[k].arr); });
     R = r; L = SC.byId(R.base.lecs); ARR = SC.clone((R.final || R.draft || R.base).arr || R.base.arr); PINS = R.pins || {};
     if (!Object.keys(PINS).length && !R.pinsSet) R.base.lecs.forEach(function (l) { if (l.all) PINS[l.id] = 1; });
     UNDO = []; SEL = null; DIRTY = false; ASK = false; ALT = null;
