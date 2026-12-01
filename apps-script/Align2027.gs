@@ -68,3 +68,28 @@ function align2027v2() {
   Logger.log(out);
   return out;
 }
+
+// 문서양식·설정 등에 점(.) 표기로 남은 옛 연수 날짜를 마저 바꾸고, 날짜처럼 보이는 곳을 보고한다
+function align2027v2b() {
+  var ss = SpreadsheetApp.getActive(), n = 0, seen = [];
+  var map = { '01.11': '01.25', '01.12': '01.26', '01.13': '01.27', '02.01': '02.15', '02.02': '02.16', '02.03': '02.17' };
+  var fix = function (s) {
+    return s.replace(/(2027\.\s?)(0[12]\.\s?[01][0-3])(?=\.)/g, function (m, a, b) { var k = b.replace(/\s/g, ''); return map[k] ? a + map[k] : m; })
+      .replace(/(~\s?)(0[12]\.[01][0-3])(?=\.)/g, function (m, a, b) { return map[b] ? a + map[b] : m; });
+  };
+  ['문서양식', '설정', '문서', '양식작성', '회의', '공지', '메일대기'].forEach(function (name) {
+    var sh = ss.getSheetByName(name); if (!sh || sh.getLastRow() < 2) return;
+    var v = sh.getDataRange().getValues();
+    for (var r = 1; r < v.length; r++) for (var c = 0; c < v[r].length; c++) {
+      var a = v[r][c]; if (typeof a !== 'string') continue;
+      var b = fix(a);
+      if (b !== a) { sh.getRange(r + 1, c + 1).setValue(b); n++; }
+      var re = /(?:^|[^\d])(?:0?1[.\/월]\s?1[0-3]|0?2[.\/월]\s?0?[1-3])(?![\d])|12[.\/월]\s?(?:3|10|14|18)(?![\d])/g, m;
+      while ((m = re.exec(b)) && seen.length < 80) seen.push(name + ' ' + (r + 1) + '행: …' + b.slice(Math.max(0, m.index - 16), m.index + 24).replace(/\n/g, ' ') + '…');
+    }
+  });
+  try { bust_(); } catch (e) {}
+  var out = '바꾼 칸 ' + n + '\n' + seen.join('\n');
+  Logger.log(out);
+  return out;
+}
