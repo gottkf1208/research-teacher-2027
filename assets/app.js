@@ -273,10 +273,16 @@
       row('기수', C.terms.join(' / ')) + row('연수 방식', '실시간 원격(Zoom), 기수별 15시간') +
       row('이수 기준', s.criteria) + (s.fee ? row('연수비', won(s.fee)) : '') +
       '</table><h3 class="sec">이렇게 진행돼요</h3><div class="steps">' +
-      '<div><b>STEP 1</b><strong>연수원 신청·입금</strong>교육연수원 홈페이지에서 신청(12.3.~12.10.), 확정 문자를 받은 뒤 12.18.까지 입금</div>' +
+      '<div><b>STEP 1</b><strong>연수원 신청·입금</strong>교육연수원 홈페이지에서 신청(1기 12.7.~12.18. / 2기 12.21.~12.31.), 확정 문자를 받은 뒤 마감일(1기 12.23. / 2기 1.5.)까지 입금</div>' +
       '<div><b>STEP 2</b><strong>이수정보 입력</strong>이 사이트에서 마감 전까지 입력</div>' +
       '<div><b>STEP 3</b><strong>연수 참여·이수</strong>Zoom 출석 80% 이상 → 이수증·나이스 등재(연수원)</div>' +
-      '</div><div class="box" style="margin-bottom:16px;border-left:4px solid var(--danger)"><b style="color:var(--danger)">2027년에는 기수 변경을 받지 않습니다.</b><br><span class="note">신청한 기수 그대로 참여해 주세요. 다른 기수 날짜로 대신 듣는 것도 안 돼요. 참여가 어려우면 연수 시작 전날까지 Q&A·환불 > 환불 요청으로 취소해 주세요.</span></div><div class="box note">신청 접수, 이수증 발급, 나이스 등재는 교육연수원에서 처리해요. 현금영수증 번호와 이수정보는 이 사이트의 셀프 서비스에서, 취소와 환불은 환불 요청 게시판에서 접수해 주세요. 소속 학교 수강 협조 공문은 발급하지 않아요.</div></div>';
+      '</div><h3 class="sec">꼭 확인해 주세요</h3><table class="info-table">' +
+      row('기수 변경', '2027년에는 기수 변경을 받지 않습니다. 신청한 기수 그대로 참여해 주세요. 다른 기수 날짜로 대신 듣는 것도 안 돼요.') +
+      row('취소·환불', '참여가 어려우면 연수 시작 전날까지 Q&A·환불 > 환불 요청으로 취소해 주세요.') +
+      row('연수원 처리', '신청 접수, 이수증 발급, 나이스 등재는 교육연수원에서 처리해요.') +
+      row('이 사이트', '현금영수증 번호와 이수정보는 셀프 서비스에서 입력해요.') +
+      row('협조 공문', '소속 학교 수강 협조 공문은 발급하지 않아요.') +
+      '</table></div>';
   }
   function infoDue() {
     if (C.deadlines.info) return C.deadlines.info;
@@ -288,14 +294,14 @@
 
   var curTerm = null;
   function hm(t) { var m = String(t || '').match(/(\d+):(\d+)/); return m ? +m[1] * 60 + +m[2] : 0; }
-  // 날짜 뒤에 요일 붙이기: '2027-01-11 13:00' → '2027-01-11(월) 13:00'
+  // 날짜 뒤에 요일 붙이기: '2027-01-25 13:00' → '2027-01-25(월) 13:00'
   function wd(v) {
     return String(v == null ? '' : v).replace(/(\d{4})[-.](\d{1,2})[-.](\d{1,2})(?!\.?\s?\()/, function (m, y, mo, d) { var t = new Date(+y, +mo - 1, +d); return isNaN(t) ? m : m + '(' + DOW[t.getDay()] + ')'; });
   }
   function md(d) { var m = String(d).match(/\d+-(\d+)-(\d+)/); return m ? +m[1] + '.' + +m[2] : d; }
   // 신청·확정·입금 일정(1기·2기 공통, 2026-11-19 확정). 바뀌면 여기와 FAQ를 같이 고친다.
-  var TERM_STEPS = [['신청 기간', '2026.12.3.(목) 10:00 ~ 12.10.(목)', '교육연수원 홈페이지에서 신청해요. 마감 뒤 메일·전화 추가 신청은 받지 않아요'], ['확정 문자', '2026.12.14.(월)', '신청한 휴대폰 번호로 입금 안내와 함께 보내 드려요'], ['입금 마감', '2026.12.18.(금)까지', '입금자명은 이름+휴대폰 뒷 4자리, 개인 계좌이체만 받아요']];
-  var TERM_INFO = { '1기': TERM_STEPS, '2기': TERM_STEPS };
+  var termSteps = function (apply, sms, due) { return [['신청 기간', apply, '교육연수원 홈페이지에서 신청해요. 마감 뒤 메일·전화 추가 신청은 받지 않아요'], ['확정 문자', sms, '신청한 휴대폰 번호로 입금 안내와 함께 보내 드려요'], ['입금 마감', due, '입금자명은 이름+휴대폰 뒷 4자리, 개인 계좌이체만 받아요']]; };
+  var TERM_INFO = { '1기': termSteps('2026.12.7.(월) 10:00 ~ 12.18.(금) 18:00', '2026.12.18.(금) 18:00 이후', '2026.12.23.(수)까지'), '2기': termSteps('2026.12.21.(월) 10:00 ~ 12.31.(목) 18:00', '2026.12.31.(목) 18:00 이후', '2027.1.5.(화)까지') };
   function hmTxt(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); }
   function renderSchedule(v, brief) {
     var today = new Date(), ts = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2) + '-' + ('0' + today.getDate()).slice(-2);
@@ -389,7 +395,7 @@
     var termOpts = C.terms.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
     v.innerHTML = '<div class="narrow">' +
       (C.deadlines.request ? '<p class="note" style="text-align:right">셀프 신청 마감 : <b style="color:var(--danger)">' + esc(C.deadlines.request) + '</b></p>' : '') +
-      '<div class="box" style="margin-bottom:24px;border-left:4px solid var(--danger)"><b style="color:var(--danger)">수강 취소는 여기가 아니라 <a href="#/refund" style="text-decoration:underline">환불 요청</a>에서 받아요.</b> <span class="note">기수 변경은 받지 않아요. 여기서는 현금영수증 번호 수정과 기타 문의만 접수해요.</span></div>' +
+      '<p class="note" style="margin:0 0 24px">수강 취소는 <a href="#/refund" style="color:var(--pink-deep);font-weight:700;text-decoration:underline">환불 요청</a>에서 받아요. 기수 변경은 받지 않아요. 여기서는 현금영수증 번호 수정과 기타 문의만 접수해요.</p>' +
       '<form class="form" id="reqForm" novalidate>' +
       field('신청 유형', true, '<div class="radios">' + ['현금영수증 수정', '기타 문의'].map(function (t, i) {
         return '<label><input type="radio" name="type" value="' + t + '"' + (i === 0 ? ' checked' : '') + '>' + t + '</label>';
@@ -432,20 +438,21 @@
   function renderInfo(v) {
     var termOpts = C.terms.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
     v.innerHTML = '<div class="narrow">' +
-      '<div class="box" style="margin-bottom:28px"><b style="color:var(--navy)">이수증과 나이스 연수 이력에 그대로 들어가는 정보예요.</b><br><span class="note">틀리면 이수 처리가 늦어져요. 잘못 넣었다면 같은 이름·휴대폰으로 다시 제출하면 최신 내용으로 바뀌어요.' +
-      ' 마감 <b style="color:var(--danger)">' + esc(infoDue()) + '</b>' + '</span></div>' +
+      '<div class="box" style="margin-bottom:28px"><b style="color:var(--navy)">이수증과 나이스 연수 이력에 그대로 들어가는 정보예요.</b><span class="note" style="display:block;word-break:keep-all;line-height:1.75;margin-top:6px">생년월일, 나이스 개인번호, 소속 학교, 소속 교육청이 맞는지 꼭 본인이 직접 확인해 주세요.<br>정확히 적지 않아 이수 등재에 문제가 생기면 본인 책임이 될 수 있어요.<br>잘못 넣었다면 같은 이름·휴대폰으로 다시 제출하면 최신 내용으로 바뀌어요.' +
+      '<span style="display:block;margin-top:8px">마감 <b style="color:var(--danger)">' + esc(infoDue()) + '</b></span>' + '</span></div>' +
       '<form class="form" id="infoForm" novalidate>' +
       field('수강 기수', true, '<select name="term"><option value="">선택</option>' + termOpts + '</select>', 'term') +
       field('성명', true, '<input type="text" name="name" autocomplete="name" placeholder="홍길동">', 'name', '띄어쓰기 없이 실명으로 입력해 주세요.') +
       field('생년월일', true, '<input type="text" name="birth" inputmode="numeric" maxlength="10" placeholder="19850315">', 'birth', '숫자 8자리로 입력하면 자동으로 정리돼요.') +
       field('휴대폰', true, '<input type="tel" name="phone" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000">', 'phone') +
       field('시도교육청', true, '<select name="sido"><option value="">선택</option>' + SIDO.map(function (s) { return '<option>' + s + '</option>'; }).join('') + '</select>', 'sido', '근무하는 학교가 속한 교육청을 골라 주세요.') +
-      field('학교명', true, '<input type="text" name="school" placeholder="OO초등학교">', 'school', '"OO초", "OO중"처럼 줄이지 말고 정식 명칭으로 적어 주세요.') +
+      field('학교명', true, '<input type="text" name="school" placeholder="OO초등학교">', 'school', '"OO초", "OO중"처럼 줄이지 말고 정식 명칭으로 적어 주세요. 파견 중이라면 원래 소속 학교를 적어 주세요.') +
       field('나이스 개인번호', true, '<input type="text" name="neis" autocapitalize="characters" placeholder="J123456789" maxlength="10">', 'neis', '영문 1자 + 숫자 9자. 나이스 > 나의 메뉴 > 인사기록에서 확인할 수 있어요.') +
       field('이메일', true, '<input type="email" name="email" autocomplete="email" placeholder="name@example.com">', 'email', '환불·이수 안내를 이메일로 보내 드려요.') +
       '</form>' + agreeBox() +
       '<div class="btns"><button class="btn navy" id="infoSubmit"><i class="xi-check"></i>이수정보 제출</button></div></div>';
     var f = $('#infoForm');
+    $('.agree', v).insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="selfok"> 본인이 직접 작성했고, 이수정보를 정확하게 적었음을 확인합니다.</label>');
     autoPhone(f.phone);
     f.birth.addEventListener('blur', function () {
       var b = normBirth(f.birth.value);
@@ -468,6 +475,7 @@
       if (!/^[A-Z][0-9]{9}$/.test(d.neis)) bad = setErr(f, 'neis', '나이스 개인번호는 영문 1자 + 숫자 9자예요. (예: J123456789)') || true;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) bad = setErr(f, 'email', '이메일 형식을 확인해 주세요.') || true;
       if (!$('#agree').checked) { alertBox('개인정보 수집·이용에 동의해 주세요.'); bad = true; }
+      else if (!$('#selfok').checked) { alertBox('본인이 직접 정확하게 적었는지 확인란에 체크해 주세요.'); bad = true; }
       if (bad) return focusErr(f);
       submit(this, 'info', d, function (res) {
         v.innerHTML = '<div class="narrow"><div class="result"><i class="xi-check-circle-o"></i><h4>' + (res.updated ? '이수정보가 수정됐어요' : '이수정보가 제출됐어요') + '</h4>' +
@@ -688,7 +696,7 @@
     }).join('') : '<span class="note">셀프 신청 내역이 없어요.</span>';
     out.innerHTML = '<div style="margin-top:40px"><h3 class="sec">' + esc(r.name) + ' 선생님 현황</h3><div class="status-card">' +
       '<div class="status-row"><div>신청 상태</div><div>' + stateBadge + (a ? ' ' + esc(a.term) : '') + '</div></div>' +
-      (a && a.state !== '취소' ? '<div class="status-row"><div>연수비 입금</div><div>' + (a.paid ? '<span class="badge ok">입금 확인</span>' : '<span class="badge red">미입금</span> <span class="note">' + (C.pay && C.pay.account ? esc(C.pay.account) + (C.pay.due ? ' · ' + esc(C.pay.due) + '까지' : '') + ' · 입금자명은 이름+휴대폰 뒷 4자리. ' : '') + '입금 확인은 반영까지 하루 이틀 걸릴 수 있어요.</span>') + '</div></div>' : '') +
+      (a && a.state !== '취소' ? '<div class="status-row"><div>연수비 입금</div><div>' + (a.paid ? '<span class="badge ok">입금 확인</span>' : '<span class="badge red">미입금</span> <span class="note">' + (C.pay && C.pay.account ? esc(C.pay.account) + ((C.pay.dues && C.pay.dues[a.term]) || C.pay.due ? ' · ' + esc((C.pay.dues && C.pay.dues[a.term]) || C.pay.due) + '까지' : '') + ' · 입금자명은 이름+휴대폰 뒷 4자리. ' : '') + '입금 확인은 반영까지 하루 이틀 걸릴 수 있어요.</span>') + '</div></div>' : '') +
       '<div class="status-row"><div>이수정보</div><div>' + (info ? '<span class="badge ok">제출 완료</span> <span class="note">' + esc(wd(info.at)) + ' · ' + esc(info.term) + ' · ' + esc(info.sido) + ' ' + esc(info.school) + ' · ' + esc(info.birthMasked) + '</span>' : '<span class="badge red">미제출</span> <a href="#/info" style="text-decoration:underline;margin-left:6px">지금 입력하기</a>') + '</div></div>' +
       '<div class="status-row"><div>셀프 신청 처리</div><div>' + reqs + '</div></div>' +
       '<div class="status-row"><div>출석</div><div>' + attSummary(r.attendance) + '</div></div>' +
@@ -946,16 +954,22 @@
   var BOT_STOP = '요나있수어해게는은이가을를에도할하좀돼되고면데서와과의로까지어떻게뭐예언제디서받보싶';
   function botGrams(s) { var n = botNorm(s), g = {}; for (var i = 0; i < n.length - 1; i++) { var k = n.substr(i, 2); if (BOT_SB.indexOf(k) < 0) g[k] = 1; } return g; }
   function botSylls(s) { var g = {}; botNorm(s).split('').forEach(function (c) { if (BOT_STOP.indexOf(c) < 0) g[c] = 1; }); return g; }
-  function botSearch(q) {
+  // 질문 끝의 부탁·물음 말투는 걷어 내고, 어느 질문에나 붙는 낱말은 키워드 가산점을 주지 않는다 (카카오 챗봇 cloudflare/worker.js kkSearch와 같은 방식)
+  var BOT_ASK = /(좀\s*)?(알려\s*주(세요|실\s*수\s*있(나요|을까요))|알려\s*줘요?|알고\s*싶(어요|습니다)|궁금(해요|합니다)|문의\s*(드려요|드립니다|합니다)|부탁\s*(드려요|드립니다)|해\s*주세요|주세요|인가요|일까요|(할|될)\s*수\s*있(나요|을까요)|가능(한가요|할까요|해요)|뭐예요|뭔가요)/g;
+  var BOT_GENERIC = '어디 언제 어떻게 방법 확인 안 못 다른 또 꼭 시간 번호 이름 했는데 어디서 연수'.split(' ');
+  function botSearch(q0) {
+    var q = String(q0 || '').replace(BOT_ASK, ' ');
     var qg = Object.keys(botGrams(q)), qs = Object.keys(botSylls(q)), qn = botNorm(q);
     if (!qg.length && !qs.length) return [];
     return (C.faq || []).map(function (f) {
       var t = f.q + ' ' + (f.kw || '') + ' ' + f.cat, tg = botGrams(t), ts = botSylls(t), ag = botGrams(f.a), h = 0, ah = 0, sh = 0;
       qg.forEach(function (k) { if (tg[k]) h++; else if (ag[k]) ah++; });
       qs.forEach(function (c) { if (ts[c]) sh++; });
-      var kwb = String(f.kw || '').split(/\s+/).filter(function (k) { return k.length > 1 && qn.indexOf(botNorm(k)) >= 0; }).length;
-      return { f: f, s: (qg.length ? (h + 0.25 * ah) / qg.length : 0) * 0.6 + (qs.length ? sh / qs.length : 0) * 0.4 + 0.3 * kwb };
-    }).filter(function (x) { return x.s >= 0.5; }).sort(function (a, b) { return b.s - a.s; });
+      var hits = String(f.kw || '').split(/\s+/).filter(function (k) { return k.length > 1 && BOT_GENERIC.indexOf(k) < 0 && qn.indexOf(botNorm(k)) >= 0; });
+      hits = hits.filter(function (k) { return !hits.some(function (o) { return o !== k && o.indexOf(k) >= 0; }); });
+      var kwb = hits.reduce(function (n, k) { return n + (botNorm(k).length >= 4 ? 1.5 : 1); }, 0);
+      return { f: f, k: hits.length, s: (qg.length ? (h + 0.25 * ah) / qg.length : 0) * 0.6 + (qs.length ? sh / qs.length : 0) * 0.4 + 0.3 * kwb };
+    }).filter(function (x) { return x.s >= (x.k ? 0.5 : 0.72); }).sort(function (a, b) { return b.s - a.s; });
   }
   function botInit() {
     if ($('#qbotBtn')) return;
@@ -1010,9 +1024,9 @@
     if (action === 'content') {
       var sch = [];
       var CUR = [[0, '13:00', '15:00', '교사 주도 현장 연구의 가치와 연구윤리', '박성춘 교수님 (전 서울대학교 교수)'], [0, '15:00', '18:00', '디지털교육연구대회의 실제', '이대형 선생님 (미림마이스터고)'],
-        [1, '13:00', '15:00', '수업혁신사례연구대회의 실제(초등)', '미정'], [1, '15:00', '17:00', '수업혁신사례연구대회의 실제(중등)', '한세웅 선생님'], [1, '17:00', '18:00', '[실습] 현장 맞춤 연구 주제 선정', '김햇살 선생님 (종덕초)'],
-        [2, '13:00', '15:00', '인성교육실천사례연구대회의 실제', '방정은 선생님'], [2, '15:00', '17:00', '수업 영상 촬영 및 편집 방법(영상·방송연구대회)', '미정'], [2, '17:00', '18:00', '연구하는 교사되기 로드맵(종합 질의응답)', '박성춘 교수님 외 강사진']];
-      [['1기', '2027-01-11'], ['2기', '2027-02-01']].forEach(function (t) {
+        [1, '13:00', '15:00', '수업혁신사례연구대회의 실제(초등)', '변은정 선생님'], [1, '15:00', '17:00', '수업혁신사례연구대회의 실제(중등)', '한세웅 선생님'], [1, '17:00', '18:00', '[실습] 현장 맞춤 연구 주제 선정', '김햇살 선생님 (종덕초)'],
+        [2, '13:00', '15:00', '인성교육실천사례연구대회의 실제', '방정은 선생님'], [2, '15:00', '17:00', '수업 영상 촬영 및 편집 방법(영상·방송연구대회)', '이영균 선생님'], [2, '17:00', '18:00', '연구하는 교사되기 로드맵(종합 질의응답)', '박성춘 교수님 외 강사진']];
+      [['1기', '2027-01-25'], ['2기', '2027-02-15']].forEach(function (t) {
         CUR.forEach(function (c) {
           var d = new Date(t[1] + 'T00:00:00'); d.setDate(d.getDate() + c[0]);
           var ds = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
@@ -1024,12 +1038,12 @@
         site: { title: '연구하는 교사되기 2027', org: '서울대학교 사범대학 교육연수원', operator: '연구하는 교사되기 운영팀', email: 'gottkf1208@snu.ac.kr', criteria: '총 15시간 중 12시간(80%) 이상 출석', fee: 0 },
         terms: ['1기', '2기'], links: { '1기': { zoom: '', kakao: '' }, '2기': { zoom: '', kakao: '' } }, padlet: '',
         deadlines: { request: '', info: '' }, certificate: true, sido: SIDO,
-        refund: { wait: '접수 후 7일 이내', rule: '연수 시작 전날까지 요청하면 전액 환불돼요. 연수가 시작된 뒤에는 환불되지 않아요(부득이한 사유만 예외로 검토).' }, attend: { before: 30, outBefore: 20, need: 12 }, pay: { account: '(예시) ○○은행 000-000-000000 (예금주: ○○○)', due: '12월 18일' },
+        refund: { wait: '접수 후 7일 이내', rule: '연수 시작 전날까지 요청하면 전액 환불돼요. 연수가 시작된 뒤에는 환불되지 않아요(부득이한 사유만 예외로 검토).' }, attend: { before: 30, outBefore: 20, need: 12 }, pay: { account: '(예시) ○○은행 000-000-000000 (예금주: ○○○)', due: '1기 12월 23일 · 2기 1월 5일', dues: { '1기': '12월 23일', '2기': '1월 5일' } },
         notices: [
           { date: '2027-01-05', title: '[필독] 이수정보 입력 안내 (기수 마지막 날 19:00 마감)', body: '이수증 발급과 나이스 등재를 위해 이수정보를 꼭 입력해 주세요.\n생년월일은 8자리, 시도교육청은 목록에서 골라 주세요.', pinned: true },
           { date: '2027-01-04', title: '[필독] 2027년에는 기수 변경을 받지 않습니다', body: '신청한 기수 그대로 참여해 주세요. 참여가 어려우면 연수 시작 전날까지 Q&A·환불 > 환불 요청으로 취소해 주세요.', pinned: true },
           { date: '2027-01-03', title: '취소는 환불 요청, 현금영수증 번호는 셀프 신청으로 접수해 주세요', body: '메일 대신 사이트 메뉴를 이용하면 바로 접수되고, 처리 결과도 내 현황에서 확인할 수 있어요.', pinned: true },
-          { date: '2026-12-20', title: '2027 연구하는 교사되기 일정 안내', body: '1기 1/11~1/13, 2기 2/1~2/3, 매일 13:00~18:00 (예시 일정입니다)', pinned: false }
+          { date: '2026-12-20', title: '2027 연구하는 교사되기 일정 안내', body: '1기 1/25~1/27, 2기 2/15~2/17, 매일 13:00~18:00 (예시 일정입니다)', pinned: false }
         ],
         faq: [
           { cat: '신청·변경', q: '기수를 바꾸고 싶어요.', a: '2027년에는 기수 변경을 받지 않아요. 신청한 기수 그대로 참여해 주세요. 참여가 어려우면 Q&A·환불 > 환불 요청에 사유와 함께 취소를 접수해 주세요.' },
@@ -1059,10 +1073,10 @@
     if (action === 'boardList') {
       return wait({ ok: true, items: data.board === '환불요청'
         ? [{ no: 'F0002', title: '환불 요청', pub: false, author: '김*늘', at: '2027-01-14', state: '환불 진행' }, { no: 'F0001', title: '환불 요청', pub: false, author: '이*', at: '2027-01-10', state: '환불 완료' }]
-        : [{ no: 'Q0003', title: '비공개 문의', pub: false, author: '박*연', at: '2027-01-15', state: '접수' }, { no: 'Q0002', title: 'Zoom이 끊겼는데 출석은 어떻게 되나요?', pub: true, author: '최*우', at: '2027-01-12', state: '답변 완료' }] });
+        : [{ no: 'Q0003', title: '비공개 문의', pub: false, author: '박*연', at: '2027-01-15', state: '접수' }, { no: 'Q0002', title: 'Zoom이 끊겼는데 출석은 어떻게 되나요?', pub: true, author: '최*우', at: '2027-01-26', state: '답변 완료' }] });
     }
     if (action === 'boardView') {
-      if (data.no === 'Q0002') return wait({ ok: true, no: 'Q0002', board: 'Q&A', title: 'Zoom이 끊겼는데 출석은 어떻게 되나요?', content: '중간에 인터넷이 끊겨서 10분 정도 나갔다 들어왔어요.', state: '답변 완료', answer: '출석체크를 다시 누르면 강의실 링크가 다시 나와요. 잠깐 끊긴 건 출석에 영향이 없어요 : )', answeredAt: '2027-01-12 14:10', at: '2027-01-12 09:30', author: '최*우', pub: true });
+      if (data.no === 'Q0002') return wait({ ok: true, no: 'Q0002', board: 'Q&A', title: 'Zoom이 끊겼는데 출석은 어떻게 되나요?', content: '중간에 인터넷이 끊겨서 10분 정도 나갔다 들어왔어요.', state: '답변 완료', answer: '출석체크를 다시 누르면 강의실 링크가 다시 나와요. 잠깐 끊긴 건 출석에 영향이 없어요 : )', answeredAt: '2027-01-26 14:10', at: '2027-01-26 09:30', author: '최*우', pub: true });
       if (!data.name || !data.phone) return wait({ ok: false, needAuth: true, error: '본인 글만 볼 수 있어요. 작성할 때 쓴 이름과 휴대폰 번호를 넣어 주세요.' });
       return wait({ ok: true, no: data.no, board: data.no[0] === 'F' ? '환불요청' : 'Q&A', title: data.no[0] === 'F' ? '환불 요청' : '문의', content: '예시 내용이에요.', reason: data.no[0] === 'F' ? '개인 사정(일정 충돌 등)' : '', state: '검토 중', answer: '', at: '2027-01-14 10:00', author: '김*늘', pub: false });
     }
@@ -1075,10 +1089,10 @@
         applicant: { term: '1기', state: '신청', paid: true },
         info: { at: '2027-01-08', term: '1기', sido: '경기', school: '예시초등학교', birthMasked: '1985-**-**' },
         posts: [{ no: 'Q0003', board: 'Q&A', title: '출석 문의', at: '2027-01-15', state: '답변 완료' }],
-        attendance: { term: '1기', need: 12, total: 10, judge: '진행 중', days: [{ date: '2027-02-01', dow: '월', in: '08:52', out: '15:02', got: 5, status: '정상' }, { date: '2027-02-02', dow: '화', in: '09:24', out: '15:01', got: 4, status: '지각 24분' }, { date: '2027-02-03', dow: '수', in: '', out: '', got: 0, status: '예정' }] },
+        attendance: { term: '1기', need: 12, total: 10, judge: '진행 중', days: [{ date: '2027-02-15', dow: '월', in: '08:52', out: '15:02', got: 5, status: '정상' }, { date: '2027-02-16', dow: '화', in: '09:24', out: '15:01', got: 4, status: '지각 24분' }, { date: '2027-02-17', dow: '수', in: '', out: '', got: 0, status: '예정' }] },
         requests: [{ no: 'R0104-2381', type: '현금영수증 수정', at: '2027-01-04', state: '완료', memo: '수정한 번호로 재발행했어요.' }],
         links: { zoom: '', kakao: '' },
-        certificate: { no: 1, birth: '19900101', period: '2027-01-11~2027-01-13', name: data.name, term: '1기', amount: 100000, course: '연구하는 교사되기 2027', kind: '원격직무연수', use: '연수비 납입 증명 서류', issuerName: '○○○', seal: '', logo: '', issuedAt: new Date().toISOString().slice(0, 10) }
+        certificate: { no: 1, birth: '19900101', period: '2027-01-25~2027-01-27', name: data.name, term: '1기', amount: 100000, course: '연구하는 교사되기 2027', kind: '원격직무연수', use: '연수비 납입 증명 서류', issuerName: '○○○', seal: '', logo: '', issuedAt: new Date().toISOString().slice(0, 10) }
       });
     }
     return wait({ ok: false, error: '알 수 없는 요청' });

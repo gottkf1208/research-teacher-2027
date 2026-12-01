@@ -1,0 +1,286 @@
+<!-- 강사 일정 조율 (운영자 페이지 '오늘 > 강사 일정 조율' 탭 안에 들어가는 화면). Admin.html의 renderCoord가 불러온다 -->
+<style>
+.sc-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+.sc-stat { background: #fff; border: 1px solid var(--line); border-top: 3px solid var(--navy); padding: 14px 18px; }
+.sc-stat small { color: var(--gray-1); font-size: 13px; } .sc-stat b { display: block; font-size: 26px; font-weight: 800; color: var(--navy); line-height: 1.3; } .sc-stat b span { font-size: 13px; color: var(--gray-2); font-weight: 400; margin-left: 4px; }
+.sc-stat.warn { border-top-color: var(--danger); } .sc-stat.warn b { color: var(--danger); }
+.sc-stat.pk { border-top-color: #e0457b; } .sc-stat.pk b { color: #e0457b; }
+.sc-stat.done { border-top-color: var(--ok); } .sc-stat.done b { color: var(--ok); font-size: 20px; line-height: 1.7; }
+.sc-banner { background: #e8f6ee; border: 1px solid #bfe5cf; color: #0a5c30; padding: 14px 18px; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.sc-banner b { font-weight: 800; } .sc-banner .grow { flex: 1; }
+.sc-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+.sc-board { background: #fff; border: 1px solid var(--line); padding: 16px 18px 18px; margin-bottom: 14px; }
+.sc-board > h3 { margin: 0 0 12px; font-size: 17px; font-weight: 800; display: flex; align-items: baseline; gap: 10px; } .sc-board > h3 span { font-size: 13px; font-weight: 400; color: var(--gray-1); } .sc-board > h3 em { margin-left: auto; font-style: normal; font-size: 12.5px; font-weight: 700; color: #e0457b; }
+.sc-days { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sc-day { border: 1px solid var(--line); background: #fafbfd; }
+.sc-day > header { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: var(--bg-soft); border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.sc-day > header b { font-weight: 800; } .sc-day > header span { color: var(--gray-1); } .sc-day > header .sp { flex: 1; }
+.sc-day > header button { border: 1px solid #ccc; background: #fff; font-size: 11.5px; padding: 1px 6px; cursor: pointer; color: var(--gray-1); } .sc-day > header button:hover { border-color: var(--navy); color: var(--navy); }
+.sc-day.bad > header { background: #fdecee; }
+.sc-body { display: grid; grid-template-columns: 34px minmax(0, 1fr); }
+.sc-rail { display: flex; flex-direction: column; }
+.sc-rail i { height: 72px; font-style: normal; font-size: 11px; color: var(--gray-2); text-align: right; padding: 2px 5px 0 0; border-top: 1px dashed #e3e6ee; }
+.sc-rail i.a1 { background: #fff5dc; color: #8a5a00; font-weight: 700; } .sc-rail i.a2 { background: #fdd9de; color: #a3001f; font-weight: 700; }
+.sc-col { display: flex; flex-direction: column; min-height: 360px; }
+.sc-card { position: relative; background: #fff; border: 1px solid #cfd6e4; border-left: 4px solid var(--navy); margin: 2px 4px 2px 0; padding: 6px 8px 6px 9px; cursor: grab; overflow: hidden; display: flex; flex-direction: column; gap: 1px; user-select: none; }
+.sc-card time { font-size: 11.5px; font-weight: 800; color: var(--navy); padding-right: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-card b { font-size: 13px; font-weight: 800; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sc-card .who { font-size: 12.5px; color: var(--ink); font-weight: 800; margin-left: 8px; }
+.sc-card.h1 b { -webkit-line-clamp: 1; }
+.sc-card .chips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: auto; }
+.sc-chip { font-size: 10.5px; font-weight: 700; padding: 0 6px; line-height: 17px; background: var(--bg-soft); color: var(--gray-1); white-space: nowrap; }
+.sc-chip.ok { background: #e8f6ee; color: var(--ok); } .sc-chip.adjust { background: #fdeef4; color: #e0457b; } .sc-chip.mv { background: #e0457b; color: #fff; } .sc-chip.no { background: var(--danger); color: #fff; } .sc-chip.hard { background: #fff5dc; color: #8a5a00; }
+.sc-card.mv { border-left-color: #e0457b; } .sc-card.lv1 { border-left-color: #e9b949; } .sc-card.lv2 { border-left-color: var(--danger); background: #fff7f8; }
+.sc-card.sel { outline: 2px solid var(--navy); outline-offset: -2px; background: #eef1fb; }
+.sc-card.hl { box-shadow: 0 0 0 2px #7a3cff inset; }
+.sc-card.over { outline: 2px dashed #e0457b; outline-offset: -2px; }
+.sc-card.dim { opacity: .62; }
+.sc-board h3 .sc-pm { margin-left: 10px; padding: 3px 10px; border-radius: 999px; background: #eef2fb; color: var(--navy); font-size: 12px; font-weight: 700; font-style: normal; }
+.sc-pin { position: absolute; top: 4px; right: 4px; border: 0; background: none; font-size: 11px; color: #b6bdcc; cursor: pointer; padding: 0 3px; font-weight: 700; }
+.sc-pin.on { color: #fff; background: var(--navy); }
+.sc-side { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 72px; max-height: calc(100vh - 90px); overflow: auto; }
+.sc-p { background: #fff; border: 1px solid var(--line); padding: 12px 14px; }
+.sc-p.on { border-color: #7a3cff; box-shadow: 0 0 0 1px #7a3cff; }
+.sc-p > header { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.sc-p > header b { font-size: 15.5px; font-weight: 800; } .sc-p > header small { color: var(--gray-2); font-size: 12px; margin-left: auto; white-space: nowrap; }
+.sc-p .why { margin: 8px 0 0; padding: 8px 10px; background: #fdeef4; border-left: 3px solid #e0457b; font-size: 13.5px; white-space: pre-wrap; }
+.sc-p .note { margin: 6px 0 0; padding: 6px 10px; background: var(--bg-soft); font-size: 13px; white-space: pre-wrap; }
+.sc-p ul { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13px; }
+.sc-p li { padding: 6px 0; border-top: 1px solid #eef0f4; } .sc-p li:first-child { border-top: 0; }
+.sc-p li .w { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; } .sc-p li .w span { flex: 1; }
+.sc-p li .rp { display: block; color: var(--gray-1); font-size: 12px; margin-left: 18px; } .sc-p li .rp.no { color: var(--danger); } .sc-p li .rp.ok { color: var(--ok); }
+.sc-p .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.sc-p input[type=text] { height: 32px; width: 100%; font-size: 13px; margin-top: 8px; }
+.sc-mini { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-top: 8px; }
+.sc-mini div { display: flex; flex-direction: column; gap: 1px; } .sc-mini small { font-size: 10px; color: var(--gray-2); text-align: center; }
+.sc-mini i { height: 7px; background: #cdebd9; } .sc-mini i.a1 { background: #f3d27a; } .sc-mini i.a2 { background: #e2566b; }
+.sc-list { background: #fff; border: 1px solid var(--line); padding: 14px 18px; margin-bottom: 14px; }
+.sc-list h3 { margin: 0 0 8px; font-size: 15.5px; font-weight: 800; }
+.sc-list ul { margin: 0; padding: 0; list-style: none; font-size: 13.5px; } .sc-list li { padding: 5px 0 5px 14px; position: relative; } .sc-list li::before { content: ""; position: absolute; left: 0; top: 13px; width: 7px; height: 7px; background: #e9b949; }
+.sc-list li.lv2::before, .sc-list li.lv3::before { background: var(--danger); }
+.sc-list .muted { color: var(--gray-2); font-size: 13.5px; margin: 0; }
+.sc-form { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 10px 14px; align-items: start; } .sc-form label { font-size: 13px; font-weight: 700; padding-top: 9px; } .sc-form input { width: 100%; }
+.sc-confirm { background: #fffdf5; border: 2px solid var(--navy); padding: 16px 20px; margin-bottom: 14px; }
+.sc-confirm h3 { margin: 0 0 6px; font-size: 16px; font-weight: 800; } .sc-confirm ul { margin: 6px 0 12px; padding-left: 18px; font-size: 13.5px; }
+.sc-log { max-height: 220px; overflow: auto; font-size: 13px; } .sc-log div { padding: 4px 0; border-top: 1px solid #eef0f4; } .sc-log time { color: var(--gray-2); margin-right: 8px; } .sc-log b { margin-right: 6px; }
+@media (max-width: 1180px) { .sc-wrap { grid-template-columns: 1fr; } .sc-side { position: static; max-height: none; } }
+@media (max-width: 720px) { .sc-stats { grid-template-columns: repeat(2, 1fr); } .sc-days { grid-template-columns: 1fr; } .sc-form { grid-template-columns: 1fr; } }
+@media print { .top, .side, .gnav, .snav, .sc-side, .toolbar, .sc-stats, .sc-list, .sc-pin, .sc-day > header button, #toast, .sub { display: none !important; } .layout { display: block; } main { padding: 0; } .sc-wrap { display: block; } .sc-rail i { background: none !important; } }
+</style>
+<script>
+window.SchedAdmin = (function () {
+  var R = null, ARR = null, PINS = {}, UNDO = [], SEL = null, FOCUS = null, DIRTY = false, ASK = false, ALT = null, root = null, L = {};
+  var ST = { none: '미응답', ok: '그대로 가능', adjust: '조정 요청' };
+  function pmText() { return (R.people || []).filter(function (p) { return p.pm; }).map(function (p) { return p.name; }).join(', '); }
+  function call(action, p) { return (typeof google === 'undefined' || !google.script) ? Promise.resolve(mock(action, p || {})) : run(action, p); }
+  function md(date) { var m = String(date).match(/\d+-(\d+)-(\d+)/); return m ? +m[1] + '.' + +m[2] + '.' : date; }
+  function dayText(t, d) { var x = R.base.days[t][d]; return (d + 1) + '일차 ' + md(x.date) + '(' + x.dow + ')'; }
+  function slot(p) { return dayText(p.term, p.day) + ' ' + p.start + '~' + p.end; }
+  function ttl(l) { return String(l.title).replace(/^\[실습\]\s*/, ''); }
+  function resp() { var o = {}; R.people.forEach(function (p) { if (p.resp && p.resp.at) o[p.name] = p.resp; }); return o; }
+  function mineOf(n) { return R.base.lecs.filter(function (l) { return l.name === n; }).map(function (l) { return l.id; }); }
+  function statusOf(p) { return SC.statusOf(p.resp, mineOf(p.name)); }
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+
+  function mount(el) {
+    root = el; root.innerHTML = '<div class="loading">불러오는 중…</div>';
+    call('schedGet').then(load);
+  }
+  function load(r) {
+    var ord = function (o) { var n = {}; Object.keys(o || {}).sort().forEach(function (k) { n[k] = o[k]; }); return n; };   // google.script.run은 객체 키 순서를 지켜 주지 않아 기수 순으로 다시 놓는다
+    r.base.arr = ord(r.base.arr); r.base.days = ord(r.base.days);
+    ['draft', 'final'].forEach(function (k) { if (r[k] && r[k].arr) r[k].arr = ord(r[k].arr); });
+    R = r; L = SC.byId(R.base.lecs); ARR = SC.clone((R.final || R.draft || R.base).arr || R.base.arr); PINS = R.pins || {};
+    if (!Object.keys(PINS).length && !R.pinsSet) R.base.lecs.forEach(function (l) { if (l.all) PINS[l.id] = 1; });
+    UNDO = []; SEL = null; DIRTY = false; ASK = false; ALT = null;
+    draw();
+  }
+  function setArr(a, keepAlt) { UNDO.push(SC.clone(ARR)); if (UNDO.length > 40) UNDO.shift(); ARR = a; DIRTY = true; SEL = null; if (!keepAlt) ALT = null; draw(); }
+
+  function draw() {
+    var P = SC.place(ARR, R.base.lecs), B = SC.place(R.base.arr, R.base.lecs), rs = resp(), chk = SC.check(ARR, R.base.lecs, rs, R.base.arr);
+    var mv = SC.moved(R.base.arr, ARR, R.base.lecs), fin = !!R.final, live = fin && same(R.final.arr, ARR);
+    var st = { none: 0, ok: 0, adjust: 0 }; R.people.forEach(function (p) { st[statusOf(p)]++; });
+    var hard = chk.filter(function (c) { return c.lv >= 2; }).length, lvOf = {}, why = {};
+    chk.forEach(function (c) { if (c.id) { lvOf[c.id] = Math.max(lvOf[c.id] || 0, c.lv); (why[c.id] = why[c.id] || []).push(c.msg); } });
+    var fp = FOCUS ? R.people.filter(function (p) { return p.name === FOCUS; })[0] : null, fav = fp && fp.resp ? fp.resp.avail || {} : {};
+    var h = '<h2>강사 일정 조율</h2><p class="sub">강사님들이 강사 페이지에서 낸 응답을 모아 보고, 강의 카드를 끌어다 놓아 조정안을 짠 뒤 최종 확정해요. 확정하면 연수생 사이트 시간표와 강사 일정에 그대로 들어가요.</p>' +
+      '<div class="sc-stats"><div class="sc-stat"><small>응답</small><b>' + (st.ok + st.adjust) + '<span>/ ' + R.people.length + '명</span></b></div>' +
+      '<div class="sc-stat' + (st.adjust ? ' pk' : '') + '"><small>조정 요청</small><b>' + st.adjust + '<span>명</span></b></div>' +
+      '<div class="sc-stat' + (hard ? ' warn' : '') + '"><small>지금 조정안에서 걸리는 곳</small><b>' + hard + '<span>곳</span></b></div>' +
+      '<div class="sc-stat' + (live ? ' done' : '') + '"><small>상태</small><b' + (live ? '' : ' style="font-size:20px;line-height:1.7"') + '>' + (live ? '확정됨' : fin ? '확정 뒤 수정 중' : '조율 중') + '</b></div></div>';
+    if (fin) h += '<div class="sc-banner"><span><b>' + esc(R.final.at) + '</b>에 ' + R.final.ver + '번째로 확정했어요. 강사 페이지에는 확정 시간표가 보이고, 강사님들은 더 고칠 수 없어요.</span><span class="grow"></span>' +
+      '<button class="btn sm line" id="scCopyFinal">강사방 공지 복사</button><button class="btn sm line" id="scPrint">인쇄</button><button class="btn sm line" id="scReopen">다시 조율 열기</button></div>';
+    h += '<div class="toolbar"><button class="btn line" id="scAuto">자동으로 맞추기</button><button class="btn line" id="scBase"' + (mv.length ? '' : ' disabled') + '>기준안으로</button><button class="btn line" id="scUndo"' + (UNDO.length ? '' : ' disabled') + '>되돌리기</button>' +
+      '<span class="muted">' + (SEL ? '「' + esc(ttl(L[SEL])) + '」를 골랐어요. 바꿀 강의를 누르세요.' : '카드를 끌어다 놓거나, 카드 두 개를 차례로 누르면 자리가 바뀌어요.') + '</span><span class="grow"></span>' +
+      '<button class="btn line" id="scSave"' + (DIRTY ? '' : ' disabled') + '>조정안 저장</button><button class="btn navy" id="scFinal"' + (live && !DIRTY ? ' disabled' : '') + '>최종 확정</button></div>';
+    if (ALT) h += '<div class="sc-list"><h3>자동으로 맞춘 결과</h3><ul>' + Object.keys(ALT).map(function (t) {
+      var a = ALT[t];
+      return '<li>' + esc(t) + ': ' + a.list.map(function (x, i) { var w = x.why; return '<button class="btn sm ' + (i === a.pick ? 'navy' : 'line') + '" data-t="' + esc(t) + '" data-i="' + i + '">' + (i + 1) + '안 · 옮김 ' + w.move + ' · 불가 ' + (w.no + w.stay) + (w.hard ? ' · 어려움 ' + w.hard : '') + (w.wish ? ' · 희망 반영 ' + w.wish : '') + '</button> '; }).join('') + '</li>';
+    }).join('') + '</ul><p class="muted" style="margin-top:6px">불가 시간과 고정한 강의를 먼저 지키고, 그 안에서 가장 적게 옮기면서 강사님 희망을 많이 반영하는 순서예요. 마음에 드는 안을 고른 뒤 손으로 더 고쳐도 돼요.</p></div>';
+    if (ASK) {
+      var bad3 = chk.filter(function (c) { return c.lv === 3; });
+      h += '<div class="sc-confirm"><h3>이 시간표로 최종 확정할까요?</h3>' + (mv.length ? '<p style="margin:0">기준안에서 바뀌는 강의 ' + mv.length + '개</p><ul>' + mv.map(function (id) { return '<li><b>' + esc(L[id].term + ' ' + ttl(L[id])) + '</b> (' + esc(L[id].name || '미정') + '): ' + esc(slot(B[id])) + ' → <b>' + esc(slot(P[id])) + '</b></li>'; }).join('') + '</ul>' : '<p>기준안 그대로 확정해요.</p>') +
+        (hard ? '<p style="color:var(--danger);font-weight:700;margin:0 0 10px">아직 걸리는 곳이 ' + hard + '곳 있어요. 아래 "확인할 것"을 한 번 더 봐 주세요.</p>' : '') +
+        (st.none ? '<p style="margin:0 0 10px">아직 응답하지 않은 강사님이 ' + st.none + '명 있어요.</p>' : '') +
+        '<p style="margin:0 0 12px;font-size:13.5px;color:var(--gray-1)">확정하면 연수생 사이트 시간표(몇 분 안)와 강사 일정, 강사 페이지에 바로 반영돼요. 뒤에 다시 고쳐서 또 확정할 수 있어요.</p>' +
+        '<button class="btn navy" id="scYes"' + (bad3.length ? ' disabled' : '') + '>확정하기</button> <button class="btn line" id="scNo">취소</button></div>';
+    }
+    h += '<div class="sc-wrap"><div>' + Object.keys(ARR).map(function (t) {
+      var n = mv.filter(function (id) { return L[id].term === t; }).length;
+      return '<div class="sc-board"><h3>' + esc(t) + '<span>' + esc(md(R.base.days[t][0].date) + '(' + R.base.days[t][0].dow + ') ~ ' + md(R.base.days[t][R.base.days[t].length - 1].date) + '(' + R.base.days[t][R.base.days[t].length - 1].dow + ') · 매일 13:00~18:00') + '</span>' + (pmText() ? '<span class="sc-pm">PM 상시 참석 · ' + esc(pmText()) + ' (3일 내내)</span>' : '') + (n ? '<em>기준안에서 ' + n + '개 옮김</em>' : '') + '</h3><div class="sc-days">' +
+        ARR[t].map(function (ids, d) {
+          var hours = 0; ids.forEach(function (id) { hours += L[id].hours; });
+          var av = fav[t + ':' + d] || '00000';
+          return '<div class="sc-day' + (hours !== 5 ? ' bad' : '') + '"><header><b>' + (d + 1) + '일차</b><span>' + esc(md(R.base.days[t][d].date)) + '(' + esc(R.base.days[t][d].dow) + ')</span><span class="sp"></span>' +
+            ARR[t].map(function (x, d2) { return d2 === d ? '' : '<button data-sw="' + esc(t) + '|' + d + '|' + d2 + '" title="' + (d + 1) + '일차와 ' + (d2 + 1) + '일차 강의를 통째로 맞바꿔요">⇄' + (d2 + 1) + '일차</button>'; }).join('') + '</header>' +
+            '<div class="sc-body"><div class="sc-rail">' + [0, 1, 2, 3, 4].map(function (k) { var a = FOCUS ? av.charAt(k) : '0'; return '<i class="a' + a + '">' + (13 + k) + '시' + (a === '2' ? '<br>불가' : a === '1' ? '<br>어려움' : '') + '</i>'; }).join('') + '</div><div class="sc-col">' +
+            ids.map(function (id) {
+              var l = L[id], p = P[id], pe = R.people.filter(function (x) { return x.name === l.name; })[0], s = pe ? statusOf(pe) : 'none', moved = mv.indexOf(id) >= 0, lv = lvOf[id] || 0;
+              return '<div class="sc-card h' + l.hours + (moved ? ' mv' : '') + (lv ? ' lv' + lv : '') + (SEL === id ? ' sel' : '') + (FOCUS && l.name === FOCUS ? ' hl' : '') + (FOCUS && l.name !== FOCUS && !l.all ? ' dim' : '') + '" draggable="true" data-id="' + esc(id) + '" style="height:' + (l.hours * 72 - 4) + 'px" title="' + esc((why[id] || []).join('\n')) + '">' +
+                '<button class="sc-pin' + (PINS[id] ? ' on' : '') + '" data-pin="' + esc(id) + '" title="고정하면 자동으로 맞출 때 이 강의는 기준 자리에서 움직이지 않아요">고정</button>' +
+                '<time>' + p.start + '~' + p.end + '<span class="who">' + esc(l.all ? (l.name || '') + ' 외 강사진' : (l.name || '강사 미정')) + '</span></time><b>' + esc(ttl(l)) + '</b><span class="chips">' +
+                (l.name ? '<span class="sc-chip ' + s + '">' + ST[s] + '</span>' : '') + (moved ? '<span class="sc-chip mv">기준 ' + (B[id].day + 1) + '일차 ' + B[id].start + '</span>' : '') +
+                (lv === 2 ? '<span class="sc-chip no">걸림</span>' : lv === 1 ? '<span class="sc-chip hard">확인</span>' : '') + '</span></div>';
+            }).join('') + '</div></div></div>';
+        }).join('') + '</div></div>';
+    }).join('') +
+      '<div class="sc-list"><h3>확인할 것' + (FOCUS ? '' : '') + '</h3>' + (chk.length ? '<ul>' + chk.map(function (c) { return '<li class="lv' + c.lv + '">' + (c.id ? '<b>' + esc(L[c.id].term + ' ' + slot(P[c.id])) + '</b> ' : '<b>' + esc(c.term) + '</b> ') + esc(c.msg) + '</li>'; }).join('') + '</ul>' : '<p class="muted">지금 조정안에서 걸리는 곳이 없어요.</p>') + '</div>' +
+      '<div class="sc-list"><h3>강사님께 안내 보내기</h3><div class="sc-form"><label>응답 기한</label><input type="text" id="scDue" value="' + esc(R.due) + '" placeholder="예: 12월 8일(화)까지">' +
+      '<label>강사 페이지 맨 위 안내</label><textarea id="scNotice" rows="2" placeholder="비워 두면 안 보여요">' + esc(R.notice) + '</textarea></div>' +
+      '<div class="toolbar" style="margin:12px 0 0"><button class="btn sm line" id="scMeta">기한·안내 저장</button><button class="btn sm line" id="scInviteAll">강사방 공지 문구 복사</button><button class="btn sm line" id="scNudge"' + (st.none ? '' : ' disabled') + '>미응답 강사님 이름 복사</button><span class="grow"></span><button class="btn sm red" id="scRebase">기준안 다시 만들기</button></div>' +
+      '<p class="muted" style="margin-top:8px">강사님마다 전용 링크가 있어요. 오른쪽 이름 아래 "초대 문구 복사"를 눌러 개인 톡으로 보내면, 링크만 눌러도 바로 본인 화면이 열려요. 공개 단톡방에는 개인 링크를 올리지 말아 주세요.</p></div>' +
+      '<div class="sc-list"><h3>기록</h3><div class="sc-log">' + (R.log.length ? R.log.map(function (x) { return '<div><time>' + esc(x.at) + '</time><b>' + esc(x.who) + '</b>' + esc(x.what) + '</div>'; }).join('') : '<p class="muted">아직 기록이 없어요.</p>') + '</div></div>' +
+      '</div><aside class="sc-side">' + R.people.map(function (p) {
+        var s = statusOf(p), r = p.resp || {}, mine = mineOf(p.name), on = FOCUS === p.name;
+        var items = mine.filter(function (id) { return r.items && r.items[id] && r.items[id].ok === false; });
+        return '<div class="sc-p' + (on ? ' on' : '') + '" data-n="' + esc(p.name) + '"><header><b>' + esc(p.name) + '</b><span class="sc-chip ' + s + '">' + (p.pm ? 'PM · 3일 내내 참석' : ST[s]) + '</span><small>' + esc(p.pm ? '묻지 않아요' : p.at ? p.at.slice(5) + ' 응답' : p.seen ? p.seen.slice(5) + ' 열어 봄' : '아직 안 열어 봄') + '</small></header>' +
+          (on || s === 'adjust' ? (r.reason ? '<p class="why">' + esc(r.reason) + '</p>' : '') + (r.note ? '<p class="note">' + esc(r.note) + '</p>' : '') : '') +
+          (items.length ? '<ul>' + items.map(function (id) {
+            var ws = r.items[id].wishes || [];
+            return '<li><b>' + esc(L[id].term + ' ' + ttl(L[id])) + '</b><br><span class="muted">기준 ' + esc(slot(B[id])) + ' → 어려움</span>' + (ws.length ? ws.map(function (op, n) {
+              var to = SC.apply(R.base.arr, R.base.lecs, op), tp = to ? SC.place(to, R.base.lecs)[id] : null, oth = to ? SC.moved(R.base.arr, to, R.base.lecs).filter(function (x) { return x !== id; }) : [];
+              var reps = oth.map(function (x) { var q = R.people.filter(function (y) { return y.name === L[x].name; })[0], a = q && q.resp && q.resp.replies ? q.resp.replies[p.name + '|' + id + '|' + n] : null; return a ? '<span class="rp ' + (a.ok ? 'ok' : 'no') + '">' + esc(L[x].name) + ': ' + (a.ok ? '괜찮아요' : '어려워요') + (a.memo ? ' (' + esc(a.memo) + ')' : '') + '</span>' : ''; }).join('');
+              return '<div class="w"><span>' + ['①', '②', '③'][n] + ' ' + (tp ? esc(slot(tp)) + (oth.length ? ' <span class="muted">· 함께 움직임: ' + esc(oth.map(function (x) { return L[x].all ? '종합 질의응답' : L[x].name || '미정'; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', ')) + '</span>' : '') : '지금은 적용할 수 없는 희망') + '</span>' + (tp ? '<button class="btn sm line" data-wish="' + esc(JSON.stringify(op)) + '">반영</button>' : '') + '</div>' + reps;
+            }).join('') : '<div class="w"><span class="muted">희망 자리는 고르지 않았어요.</span></div>') + '</li>';
+          }).join('') + '</ul>' : '') +
+          (on ? '<div class="sc-mini">' + Object.keys(R.base.days).map(function (t) { return R.base.days[t].map(function (x, d) { var a = (r.avail || {})[t + ':' + d] || '00000'; return '<div><small>' + esc(md(x.date)) + '</small>' + a.split('').map(function (c) { return '<i class="a' + c + '"></i>'; }).join('') + '</div>'; }).join(''); }).join('') + '</div>' +
+            '<input type="text" class="scMemo" placeholder="운영 메모 (나만 봄)" value="' + esc(p.memo) + '">' +
+            '<div class="acts"><button class="btn sm navy" data-inv="1">초대 문구 복사</button><button class="btn sm line" data-link="1">링크만 복사</button><button class="btn sm line" data-code="1">코드 새로 만들기</button>' + (p.at ? '<button class="btn sm red" data-clear="1">응답 지우기</button>' : '') + '</div>' : '') + '</div>';
+      }).join('') + '</aside></div>';
+    root.innerHTML = h;
+    bind();
+  }
+
+  function tryMove(a, b) {
+    if (a === b) return;
+    var la = L[a], lb = L[b], pa = SC.find(ARR, a), pb = SC.find(ARR, b), op = null;
+    if (pa.term !== pb.term) return toast('기수가 다른 강의끼리는 자리를 바꿀 수 없어요.');
+    function runFrom(id, need) { var p = SC.find(ARR, id), row = ARR[p.term][p.day], sum = 0, out = []; for (var i = p.idx; i < row.length && sum < need; i++) { sum += L[row[i]].hours; out.push(row[i]); } return sum === need ? out : null; }
+    if (la.hours === lb.hours) op = { t: 'swap', a: a, b: [b] };
+    else if (pa.day === pb.day) op = { t: 'pos', a: a, i: pb.idx };
+    else if (la.hours > lb.hours) { var r1 = runFrom(b, la.hours); if (r1) op = { t: 'swap', a: a, b: r1 }; }
+    else { var r2 = runFrom(a, lb.hours); if (r2) op = { t: 'swap', a: b, b: r2 }; }
+    var to = op ? SC.apply(ARR, R.base.lecs, op) : null;
+    if (!to || SC.valid(to, R.base.lecs).length) return toast('이렇게 바꾸면 하루 5시간이 맞지 않아요. 길이가 같은 강의끼리, 또는 3시간 강의는 2시간+1시간 묶음과 바꿀 수 있어요.', 4500);
+    setArr(to);
+  }
+  function inviteText(p) {
+    return '[연구하는 교사되기 2027] ' + p.name + ' 강사님, 강사 일정 확인 부탁드립니다 : )\n\n아래 링크에서 기존 일정표대로 가능한지 알려 주세요. 어려운 시간이 있으면 옮기고 싶은 자리와 이유를 적어 주시면 됩니다.' + (R.due ? '\n응답 기한: ' + R.due : '') +
+      '\n\n' + link(p) + '\n\n강사님 전용 링크라 다른 분께는 전달하지 말아 주세요.';
+  }
+  function link(p) { return (R.site || 'https://snu27.dumokquoka.com').replace(/\/$/, '') + '/teacher/#k=' + p.code; }
+  function finalText() {
+    var P = SC.place(ARR, R.base.lecs), out = ['[연구하는 교사되기 2027] 강사 일정 최종 확정 안내'];
+    Object.keys(ARR).forEach(function (t) {
+      out.push('', '■ ' + t);
+      ARR[t].forEach(function (ids, d) { out.push(dayText(t, d) + (pmText() ? ' (PM ' + pmText() + ' 상시 참석)' : '')); ids.forEach(function (id) { out.push('  ' + P[id].start + '~' + P[id].end + ' ' + ttl(L[id]) + ' / ' + (L[id].all ? (L[id].name || '') + ' 외 강사진' : L[id].name || '미정')); }); });
+    });
+    out.push('', '강사 페이지에서도 내 확정 일정을 볼 수 있어요.');
+    return out.join('\n');
+  }
+  function save(action, extra) {
+    var p = Object.assign({ arr: ARR, pins: PINS }, extra || {});
+    return call(action, p).then(function (r) { var f = FOCUS; load(r); FOCUS = f; draw(); return r; });
+  }
+  function bind() {
+    var drag = null;
+    $$('.sc-card', root).forEach(function (c) {
+      var id = c.dataset.id;
+      c.onclick = function (e) { if (e.target.closest('.sc-pin')) return; if (!SEL) { SEL = id; draw(); } else if (SEL === id) { SEL = null; draw(); } else { var a = SEL; SEL = null; tryMove(a, id); if (!DIRTY || SEL === null) draw(); } };
+      c.ondragstart = function (e) { drag = id; try { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; } catch (x) {} };
+      c.ondragover = function (e) { if (drag && drag !== id) { e.preventDefault(); c.classList.add('over'); } };
+      c.ondragleave = function () { c.classList.remove('over'); };
+      c.ondrop = function (e) { e.preventDefault(); c.classList.remove('over'); var a = drag; drag = null; if (a) tryMove(a, id); };
+    });
+    $$('[data-pin]', root).forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var id = b.dataset.pin; if (PINS[id]) delete PINS[id]; else PINS[id] = 1; R.pinsSet = true; DIRTY = true; draw(); }; });
+    $$('[data-sw]', root).forEach(function (b) { b.onclick = function () { var x = b.dataset.sw.split('|'), to = SC.apply(ARR, R.base.lecs, { t: 'day', term: x[0], d1: +x[1], d2: +x[2] }); if (to) setArr(to); }; });
+    $('#scUndo').onclick = function () { if (!UNDO.length) return; ARR = UNDO.pop(); DIRTY = true; SEL = null; draw(); };
+    $('#scBase').onclick = function () { setArr(SC.clone(R.base.arr)); };
+    $('#scAuto').onclick = function () {
+      var rs = resp(), next = SC.clone(ARR); ALT = {};
+      Object.keys(ARR).forEach(function (t) { var list = SC.solve(R.base.arr, R.base.lecs, rs, PINS, t, 3); if (list.length) { ALT[t] = { list: list, pick: 0 }; next[t] = list[0].days; } });
+      if (!Object.keys(ALT).length) { ALT = null; return toast('고정한 강의가 많아 맞출 수 있는 배치가 없어요. 고정을 풀고 다시 해 보세요.', 4500); }
+      setArr(next, true);
+      toast(same(next, R.base.arr) ? '기준안이 지금 응답에 가장 잘 맞아요.' : '응답에 가장 잘 맞는 배치로 바꿨어요. 저장이나 확정 전에는 반영되지 않아요.', 4500);
+    };
+    $$('.sc-list [data-t][data-i]', root).forEach(function (b) { b.onclick = function () { var a = ALT[b.dataset.t]; a.pick = +b.dataset.i; var next = SC.clone(ARR); next[b.dataset.t] = a.list[a.pick].days; setArr(next, true); }; });
+    $('#scSave').onclick = function () { this.disabled = true; save('schedDraft').then(function () { toast('조정안을 저장했어요. 연수생 시간표에는 확정해야 반영돼요.', 4000); }); };
+    $('#scFinal').onclick = function () { ASK = true; draw(); var c = $('.sc-confirm', root); if (c) c.scrollIntoView({ block: 'center' }); };
+    if ($('#scNo')) $('#scNo').onclick = function () { ASK = false; draw(); };
+    if ($('#scYes')) $('#scYes').onclick = function () { this.disabled = true; save('schedConfirm').then(function () { toast('최종 확정했어요. 연수생 시간표에는 몇 분 안에 반영돼요.', 5000); window.scrollTo(0, 0); }); };
+    if ($('#scReopen')) $('#scReopen').onclick = function () { call('schedReopen').then(function (r) { load(r); toast('다시 조율을 열었어요. 강사님들이 응답을 고칠 수 있어요.', 4000); }); };
+    if ($('#scCopyFinal')) $('#scCopyFinal').onclick = function () { copy(finalText()).then(function () { toast('확정 시간표를 복사했어요. 강사 단톡방에 붙여넣으세요.'); }); };
+    if ($('#scPrint')) $('#scPrint').onclick = function () { window.print(); };
+    $('#scMeta').onclick = function () { call('schedMeta', { due: $('#scDue').value.trim(), notice: $('#scNotice').value.trim() }).then(function (r) { R.due = r.due; R.notice = r.notice; toast('저장했어요. 강사 페이지에 바로 보여요.'); }); };
+    $('#scInviteAll').onclick = function () {
+      copy('[연구하는 교사되기 2027] 강사 일정 확인 부탁드립니다 : )\n\n강사님마다 개인 톡으로 전용 링크를 보내 드렸어요. 링크를 누르면 기존 일정표가 보이고, 그대로 가능한지와 어려운 시간·옮기고 싶은 자리·이유를 적으실 수 있어요.' + ($('#scDue').value.trim() ? '\n응답 기한: ' + $('#scDue').value.trim() : '') + '\n\n응답을 모아 최종 일정표를 확정한 뒤 다시 안내드리겠습니다. 고맙습니다!').then(function () { toast('강사방 공지 문구를 복사했어요.'); });
+    };
+    $('#scNudge').onclick = function () { copy(R.people.filter(function (p) { return statusOf(p) === 'none'; }).map(function (p) { return p.name; }).join(', ')).then(function () { toast('미응답 강사님 이름을 복사했어요.'); }); };
+    var armed = null;
+    function twice(btn, label, fn) { if (armed === btn) { armed = null; fn(); } else { armed = btn; btn.textContent = label; setTimeout(function () { if (armed === btn) { armed = null; draw(); } }, 4000); } }
+    $('#scRebase').onclick = function () { var b = this; twice(b, '한 번 더 누르면 조정안·확정을 지우고 지금 연수 일정으로 다시 만들어요', function () { call('schedRebase').then(function (r) { load(r); toast('지금 연수 일정으로 기준안을 다시 만들었어요.', 4000); }); }); };
+    $$('.sc-p', root).forEach(function (el) {
+      var p = R.people.filter(function (x) { return x.name === el.dataset.n; })[0];
+      $('header', el).onclick = function () { FOCUS = FOCUS === p.name ? null : p.name; draw(); };
+      $$('[data-wish]', el).forEach(function (b) { b.onclick = function () { var to = SC.apply(ARR, R.base.lecs, JSON.parse(b.dataset.wish)); if (!to || SC.valid(to, R.base.lecs).length) return toast('지금 조정안에서는 이 희망을 그대로 적용할 수 없어요. 기준안으로 돌린 뒤 눌러 보세요.', 4500); setArr(to); toast('조정안에 반영했어요.'); }; });
+      var m = $('.scMemo', el); if (m) m.onchange = function () { p.memo = m.value; call('schedMemo', { name: p.name, memo: m.value }).then(function () { toast('메모를 저장했어요.'); }); };
+      var b1 = $('[data-inv]', el); if (b1) b1.onclick = function () { copy(inviteText(p)).then(function () { toast(p.name + ' 강사님 초대 문구를 복사했어요. 개인 톡으로 보내 주세요.'); }); };
+      var b2 = $('[data-link]', el); if (b2) b2.onclick = function () { copy(link(p)).then(function () { toast('링크를 복사했어요.'); }); };
+      var b3 = $('[data-code]', el); if (b3) b3.onclick = function () { twice(b3, '한 번 더 누르면 예전 링크가 막혀요', function () { call('schedCode', { name: p.name }).then(function (r) { var f = FOCUS; load(r); FOCUS = f; draw(); toast('새 코드를 만들었어요. 초대 문구를 다시 보내 주세요.', 4000); }); }); };
+      var b4 = $('[data-clear]', el); if (b4) b4.onclick = function () { twice(b4, '한 번 더 누르면 지워요', function () { call('schedClear', { name: p.name }).then(function (r) { var f = FOCUS; load(r); FOCUS = f; draw(); }); }); };
+    });
+  }
+
+  // 구글 밖에서 열었을 때 보이는 예시 데이터
+  var M = null;
+  function mock(action, p) {
+    if (!M) {
+      var H = [2, 3, 2, 2, 1, 2, 2, 1], N = ['박성춘', '이대형', '변은정', '한세웅', '김햇살', '방정은', '이영균', '박성춘'];
+      var T = ['교사 주도 현장 연구의 가치와 연구윤리', '디지털교육연구대회의 실제', '수업혁신사례연구대회의 실제(초등)', '수업혁신사례연구대회의 실제(중등)', '[실습] 현장 맞춤 연구 주제 선정', '인성교육실천사례연구대회의 실제', '수업 영상 촬영 및 편집 방법(영상·방송연구대회)', '연구하는 교사되기 로드맵(종합 질의응답)'];
+      var lecs = [], arr = {}, days = { '1기': [['2027-01-25', '월'], ['2027-01-26', '화'], ['2027-01-27', '수']], '2기': [['2027-02-15', '월'], ['2027-02-16', '화'], ['2027-02-17', '수']] };
+      Object.keys(days).forEach(function (t) { days[t] = days[t].map(function (x) { return { date: x[0], dow: x[1] }; }); H.forEach(function (h, i) { lecs.push({ id: t + '-' + (i + 1), term: t, title: T[i], who: N[i], name: N[i], hours: h, all: i === 7 }); }); arr[t] = [[t + '-1', t + '-2'], [t + '-3', t + '-4', t + '-5'], [t + '-6', t + '-7', t + '-8']]; });
+      var ok = function (ids) { var o = {}; ids.forEach(function (i) { o[i] = { ok: true }; }); return o; };
+      M = { base: { lecs: lecs, days: days, arr: arr, at: '2026-12-01 20:00' }, draft: { arr: arr }, final: null, pins: {}, due: '12월 8일(화)까지', notice: '', site: 'https://snu27.dumokquoka.com',
+        people: [
+          { name: '박성춘', pm: true, code: 'aaaa2222', at: '2026-12-02 08:40', seen: '2026-12-02 08:40', memo: '', resp: { at: '2026-12-02 08:40', items: ok(['1기-1', '2기-1', '1기-8', '2기-8']), avail: {}, reason: '', replies: {} } },
+          { name: '이대형', code: 'bbbb3333', at: '2026-12-02 09:10', seen: '2026-12-02 09:10', memo: '', resp: { at: '2026-12-02 09:10', items: { '1기-2': { ok: false, wishes: [{ t: 'swap', a: '1기-2', b: ['1기-4', '1기-5'] }, { t: 'swap', a: '1기-2', b: ['1기-7', '1기-8'] }] }, '2기-2': { ok: true }, '1기-8': { ok: true }, '2기-8': { ok: true } }, avail: { '1기:0': '22222' }, reason: '1월 25일(월)은 학교 신입생 예비소집 업무로 종일 자리를 비울 수 없습니다. 26일이나 27일 오후는 모두 가능합니다.', note: '원격으로 참여할 예정입니다.', replies: {} } },
+          { name: '변은정', code: 'cccc4444', at: '', seen: '2026-12-02 11:20', memo: '', resp: null },
+          { name: '한세웅', code: 'dddd5555', at: '2026-12-02 10:30', seen: '2026-12-02 10:30', memo: '', resp: { at: '2026-12-02 10:30', items: ok(['1기-4', '2기-4', '1기-8', '2기-8']), avail: { '2기:2': '00011' }, reason: '', replies: { '이대형|1기-2|0': { ok: true, memo: '1일차 오후 가능합니다', at: '2026-12-02 10:31' } } } },
+          { name: '김햇살', code: 'eeee6666', at: '2026-12-01 21:00', seen: '2026-12-01 21:00', memo: '', resp: { at: '2026-12-01 21:00', items: ok(['1기-5', '2기-5', '1기-8', '2기-8']), avail: {}, reason: '', replies: {} } },
+          { name: '방정은', code: 'ffff7777', at: '2026-12-02 10:02', seen: '2026-12-02 10:02', memo: '', resp: { at: '2026-12-02 10:02', items: { '1기-6': { ok: true }, '2기-6': { ok: false, wishes: [{ t: 'swap', a: '2기-6', b: ['2기-7'] }] }, '1기-8': { ok: true }, '2기-8': { ok: true } }, avail: { '2기:2': '22000' }, reason: '2월 17일(수)은 15시까지 학교 졸업식 행사가 있어 15시 이후에 강의할 수 있습니다.', replies: {} } },
+          { name: '이영균', code: 'gggg8888', at: '', seen: '', memo: '', resp: null }],
+        log: [{ at: '2026-12-02 10:30', who: '한세웅', what: '기존 일정대로 가능하다고 답했어요.' }, { at: '2026-12-02 09:10', who: '이대형', what: '조정을 요청했어요: 1월 25일(월)은 학교 신입생 예비소집 업무로…' }] };
+    }
+    var now = '방금';
+    if (action === 'schedDraft') { M.draft = { arr: p.arr }; M.pins = p.pins || M.pins; }
+    if (action === 'schedConfirm') { M.draft = { arr: p.arr }; M.final = { arr: p.arr, at: '2026-12-09 18:00', ver: ((M.final || {}).ver || 0) + 1 }; M.log.unshift({ at: now, who: '운영자', what: '최종 일정표를 확정했어요.' }); }
+    if (action === 'schedReopen') M.final = null;
+    if (action === 'schedMeta') { M.due = p.due; M.notice = p.notice; }
+    if (action === 'schedRebase') { M.draft = { arr: M.base.arr }; M.final = null; M.pins = {}; }
+    if (action === 'schedClear') M.people.forEach(function (x) { if (x.name === p.name) { x.resp = null; x.at = ''; } });
+    return JSON.parse(JSON.stringify(Object.assign({ ok: true }, M)));
+  }
+  return { mount: mount };
+})();
+</script>
