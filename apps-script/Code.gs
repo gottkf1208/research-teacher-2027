@@ -763,6 +763,8 @@ function adminApi(action, p) {
       case 'assignSave': return assignSave_(p);
       case 'report': return report_();
       case 'attendAdjustBulk': return attendAdjustBulk_(p);
+      case 'kakao': return kakaoLog_(p);
+      case 'kakaoFaq': return kakaoFaq_(p);
       case 'loadtestClear': return loadtest_(true);
       case 'loadtest': return loadtest_(false);
       default: throw new Error('알 수 없는 요청: ' + action);
@@ -786,7 +788,8 @@ function adminBoot_() {
     dups: dupNames_(),
     board: boardPending_(),
     materialsPending: materialsPending_(),
-    outbox: outboxCount_()
+    outbox: outboxCount_(),
+    kakao: kakaoOpen_()
   };
 }
 
@@ -1890,6 +1893,7 @@ function cfTick() {
     p.deleteProperty('CF_DIRTY');
     try { cfPush_(); } catch (e) {}
     try { cfStatusPush_(); } catch (e) {}
+    try { kakaoWatch_(); } catch (e) {}
   }
 }
 function cfInstall() {
@@ -1975,4 +1979,46 @@ function makeTestAccount() {
   sh.appendRow(h.map(function (k) { return o[k] == null ? '' : o[k]; }));
   bust_();
   Logger.log('테스트 계정을 만들었어요: ' + term + ' ' + name);
+}
+
+// ───────────────────────── 카카오톡 채널 챗봇 ─────────────────────────
+// 채널로 들어온 질문은 Cloudflare 앞단이 FAQ에서 찾아 바로 답하고(답은 FAQ 시트 내용 그대로), 질문과 결과만 적어 둔다.
+//  · 운영자 페이지 '소통 > 카카오 채널'에서 목록을 보고, 답하지 못한 질문은 FAQ에 한 줄 추가하면 다음부터 자동으로 답한다
+//  · 답하지 못한 질문이 새로 생기면 5분 안에 운영자 메일로 알린다(30분에 한 통, 질문 내용은 메일에 싣지 않는다)
+function kakaoLog_(p) {
+  var c = cfConf_(); if (!c.url || !c.key) throw new Error('Cloudflare 연결 설정(CF_URL, CF_KEY)이 없어요.');
+  var out = cfCall_(c, '/kakao/log', { done: p.done || [], undo: !!p.undo });
+  try { CacheService.getScriptCache().put('kakaoOpen', String(out.open || 0), 120); } catch (e) {}
+  out.channel = settings_()['카카오채널'] || '';
+  return out;
+}
+function kakaoOpen_() {
+  try {
+    var cache = CacheService.getScriptCache(), hit = cache.get('kakaoOpen');
+    if (hit !== null) return Number(hit);
+    var c = cfConf_(); if (!c.url || !c.key) return 0;
+    var n = Number(cfCall_(c, '/kakao/log', {}).open || 0);
+    cache.put('kakaoOpen', String(n), 120);
+    return n;
+  } catch (e) { return 0; }
+}
+// 답하지 못한 질문을 FAQ에 추가하고 확인 표시
+function kakaoFaq_(p) {
+  var q = String(p.q || '').trim(), a = String(p.a || '').trim();
+  if (!q || !a) throw new Error('질문과 답변을 모두 적어 주세요.');
+  adminSave_('FAQ', 0, { '분류': String(p.cat || '기타').trim() || '기타', '질문': q, '답변': a, '공개(Y)': 'Y', '키워드': String(p.kw || '').trim() });
+  if (p.id) kakaoLog_({ done: [p.id] });
+  return { ok: true };
+}
+function kakaoWatch_() {
+  var c = cfConf_(); if (!c.url || !c.key) return;
+  var props = PropertiesService.getScriptProperties(), out = cfCall_(c, '/kakao/log', {});
+  try { CacheService.getScriptCache().put('kakaoOpen', String(out.open || 0), 120); } catch (e) {}
+  var seen = Number(props.getProperty('KAKAO_SEEN') || 0), last = Number(out.lastMiss || 0);
+  if (last <= seen) return;
+  if (Date.now() - Number(props.getProperty('KAKAO_MAILED') || 0) < 30 * 60000) return;
+  props.setProperty('KAKAO_SEEN', String(last)); props.setProperty('KAKAO_MAILED', String(Date.now()));
+  var s = settings_();
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), '[연수알림] 카카오 채널에 답하지 못한 질문 ' + (out.open || 1) + '건',
+    '카카오톡 채널 챗봇이 FAQ에서 답을 찾지 못한 질문이 있어요.\n운영자 페이지 > 소통 > 카카오 채널에서 확인해 주세요.\n' + (s['사이트주소'] || ''));
 }
