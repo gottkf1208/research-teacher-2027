@@ -35,6 +35,7 @@
 .sc-card.hl { box-shadow: 0 0 0 2px #7a3cff inset; }
 .sc-card.over { outline: 2px dashed #e0457b; outline-offset: -2px; }
 .sc-card.dim { opacity: .62; }
+.sc-board h3 .sc-pm { margin-left: 10px; padding: 3px 10px; border-radius: 999px; background: #eef2fb; color: var(--navy); font-size: 12px; font-weight: 700; font-style: normal; }
 .sc-pin { position: absolute; top: 4px; right: 4px; border: 0; background: none; font-size: 11px; color: #b6bdcc; cursor: pointer; padding: 0 3px; font-weight: 700; }
 .sc-pin.on { color: #fff; background: var(--navy); }
 .sc-side { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 72px; max-height: calc(100vh - 90px); overflow: auto; }
@@ -70,6 +71,7 @@
 window.SchedAdmin = (function () {
   var R = null, ARR = null, PINS = {}, UNDO = [], SEL = null, FOCUS = null, DIRTY = false, ASK = false, ALT = null, root = null, L = {};
   var ST = { none: '미응답', ok: '그대로 가능', adjust: '조정 요청' };
+  function pmText() { return (R.people || []).filter(function (p) { return p.pm; }).map(function (p) { return p.name; }).join(', '); }
   function call(action, p) { return (typeof google === 'undefined' || !google.script) ? Promise.resolve(mock(action, p || {})) : run(action, p); }
   function md(date) { var m = String(date).match(/\d+-(\d+)-(\d+)/); return m ? +m[1] + '.' + +m[2] + '.' : date; }
   function dayText(t, d) { var x = R.base.days[t][d]; return (d + 1) + '일차 ' + md(x.date) + '(' + x.dow + ')'; }
@@ -126,7 +128,7 @@ window.SchedAdmin = (function () {
     }
     h += '<div class="sc-wrap"><div>' + Object.keys(ARR).map(function (t) {
       var n = mv.filter(function (id) { return L[id].term === t; }).length;
-      return '<div class="sc-board"><h3>' + esc(t) + '<span>' + esc(md(R.base.days[t][0].date) + '(' + R.base.days[t][0].dow + ') ~ ' + md(R.base.days[t][R.base.days[t].length - 1].date) + '(' + R.base.days[t][R.base.days[t].length - 1].dow + ') · 매일 13:00~18:00') + '</span>' + (n ? '<em>기준안에서 ' + n + '개 옮김</em>' : '') + '</h3><div class="sc-days">' +
+      return '<div class="sc-board"><h3>' + esc(t) + '<span>' + esc(md(R.base.days[t][0].date) + '(' + R.base.days[t][0].dow + ') ~ ' + md(R.base.days[t][R.base.days[t].length - 1].date) + '(' + R.base.days[t][R.base.days[t].length - 1].dow + ') · 매일 13:00~18:00') + '</span>' + (pmText() ? '<span class="sc-pm">PM 상시 참석 · ' + esc(pmText()) + ' (3일 내내)</span>' : '') + (n ? '<em>기준안에서 ' + n + '개 옮김</em>' : '') + '</h3><div class="sc-days">' +
         ARR[t].map(function (ids, d) {
           var hours = 0; ids.forEach(function (id) { hours += L[id].hours; });
           var av = fav[t + ':' + d] || '00000';
@@ -152,7 +154,7 @@ window.SchedAdmin = (function () {
       '</div><aside class="sc-side">' + R.people.map(function (p) {
         var s = statusOf(p), r = p.resp || {}, mine = mineOf(p.name), on = FOCUS === p.name;
         var items = mine.filter(function (id) { return r.items && r.items[id] && r.items[id].ok === false; });
-        return '<div class="sc-p' + (on ? ' on' : '') + '" data-n="' + esc(p.name) + '"><header><b>' + esc(p.name) + '</b><span class="sc-chip ' + s + '">' + ST[s] + '</span><small>' + esc(p.at ? p.at.slice(5) + ' 응답' : p.seen ? p.seen.slice(5) + ' 열어 봄' : '아직 안 열어 봄') + '</small></header>' +
+        return '<div class="sc-p' + (on ? ' on' : '') + '" data-n="' + esc(p.name) + '"><header><b>' + esc(p.name) + '</b><span class="sc-chip ' + s + '">' + (p.pm ? 'PM · 3일 내내 참석' : ST[s]) + '</span><small>' + esc(p.pm ? '묻지 않아요' : p.at ? p.at.slice(5) + ' 응답' : p.seen ? p.seen.slice(5) + ' 열어 봄' : '아직 안 열어 봄') + '</small></header>' +
           (on || s === 'adjust' ? (r.reason ? '<p class="why">' + esc(r.reason) + '</p>' : '') + (r.note ? '<p class="note">' + esc(r.note) + '</p>' : '') : '') +
           (items.length ? '<ul>' + items.map(function (id) {
             var ws = r.items[id].wishes || [];
@@ -192,7 +194,7 @@ window.SchedAdmin = (function () {
     var P = SC.place(ARR, R.base.lecs), out = ['[연구하는 교사되기 2027] 강사 일정 최종 확정 안내'];
     Object.keys(ARR).forEach(function (t) {
       out.push('', '■ ' + t);
-      ARR[t].forEach(function (ids, d) { out.push(dayText(t, d)); ids.forEach(function (id) { out.push('  ' + P[id].start + '~' + P[id].end + ' ' + ttl(L[id]) + ' / ' + (L[id].all ? (L[id].name || '') + ' 외 강사진' : L[id].name || '미정')); }); });
+      ARR[t].forEach(function (ids, d) { out.push(dayText(t, d) + (pmText() ? ' (PM ' + pmText() + ' 상시 참석)' : '')); ids.forEach(function (id) { out.push('  ' + P[id].start + '~' + P[id].end + ' ' + ttl(L[id]) + ' / ' + (L[id].all ? (L[id].name || '') + ' 외 강사진' : L[id].name || '미정')); }); });
     });
     out.push('', '강사 페이지에서도 내 확정 일정을 볼 수 있어요.');
     return out.join('\n');
@@ -261,7 +263,7 @@ window.SchedAdmin = (function () {
       var ok = function (ids) { var o = {}; ids.forEach(function (i) { o[i] = { ok: true }; }); return o; };
       M = { base: { lecs: lecs, days: days, arr: arr, at: '2026-12-01 20:00' }, draft: { arr: arr }, final: null, pins: {}, due: '12월 8일(화)까지', notice: '', site: 'https://snu27.dumokquoka.com',
         people: [
-          { name: '박성춘', code: 'aaaa2222', at: '2026-12-02 08:40', seen: '2026-12-02 08:40', memo: '', resp: { at: '2026-12-02 08:40', items: ok(['1기-1', '2기-1', '1기-8', '2기-8']), avail: {}, reason: '', replies: {} } },
+          { name: '박성춘', pm: true, code: 'aaaa2222', at: '2026-12-02 08:40', seen: '2026-12-02 08:40', memo: '', resp: { at: '2026-12-02 08:40', items: ok(['1기-1', '2기-1', '1기-8', '2기-8']), avail: {}, reason: '', replies: {} } },
           { name: '이대형', code: 'bbbb3333', at: '2026-12-02 09:10', seen: '2026-12-02 09:10', memo: '', resp: { at: '2026-12-02 09:10', items: { '1기-2': { ok: false, wishes: [{ t: 'swap', a: '1기-2', b: ['1기-4', '1기-5'] }, { t: 'swap', a: '1기-2', b: ['1기-7', '1기-8'] }] }, '2기-2': { ok: true }, '1기-8': { ok: true }, '2기-8': { ok: true } }, avail: { '1기:0': '22222' }, reason: '1월 25일(월)은 학교 신입생 예비소집 업무로 종일 자리를 비울 수 없습니다. 26일이나 27일 오후는 모두 가능합니다.', note: '원격으로 참여할 예정입니다.', replies: {} } },
           { name: '변은정', code: 'cccc4444', at: '', seen: '2026-12-02 11:20', memo: '', resp: null },
           { name: '한세웅', code: 'dddd5555', at: '2026-12-02 10:30', seen: '2026-12-02 10:30', memo: '', resp: { at: '2026-12-02 10:30', items: ok(['1기-4', '2기-4', '1기-8', '2기-8']), avail: { '2기:2': '00011' }, reason: '', replies: { '이대형|1기-2|0': { ok: true, memo: '1일차 오후 가능합니다', at: '2026-12-02 10:31' } } } },
