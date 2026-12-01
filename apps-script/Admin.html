@@ -407,7 +407,7 @@ function call(action, p, quiet) {
 // ───── 빠르게 보여주기 ─────
 // 한 번 받은 화면은 바로 다시 그리고, 새 내용은 뒤에서 받아 바뀌었을 때만 고쳐 그린다. 저장·삭제 같은 요청을 보내면 받아 둔 것은 모두 버린다.
 var READS = { dash: 1, boot: 1, table: 1, check: 1, people: 1, board: 1, ops: 1, mailCtx: 1, outbox: 1, docs: 1, docTpls: 1, receipts: 1, report: 1, attendance: 1, doc: 1 };
-var RC = {}, RWAIT = {}, RGEN = 0, TOUCHED = false, DASH_USED = false, KEEP_MS = 30 * 60 * 1000, FRESH_MS = 15 * 1000, DASH_KEY = 'snu27admin.dash';
+var RC = {}, RWAIT = {}, RGEN = 0, TOUCHED = false, DASH_USED = false, PRE_DONE = false, KEEP_MS = 30 * 60 * 1000, FRESH_MS = 15 * 1000, DASH_KEY = 'snu27admin.dash';
 ['input', 'change', 'keydown', 'mousedown'].forEach(function (ev) {
   document.addEventListener(ev, function (e) { if (e.target && e.target.closest && e.target.closest('#main, #modal')) TOUCHED = true; }, true);
 });
@@ -434,11 +434,25 @@ function fetchRead(key, action, p, quiet) {
     var s = JSON.stringify(v);
     if (gen === RGEN) {
       RC[key] = { at: Date.now(), s: s };
-      if (action === 'dash') { saveDash(v); if (v.ops && !v.ops.empty) RC['ops|{}'] = { at: Date.now(), s: JSON.stringify(v.ops) }; }
+      if (action === 'dash') { saveDash(v); if (v.ops && !v.ops.empty) RC['ops|{}'] = { at: Date.now(), s: JSON.stringify(v.ops) }; prefetch(); }
     }
     return s;
   }, function (e) { done(); throw e; });
   return pr;
+}
+// 자주 여는 탭은 첫 화면 데이터가 온 뒤 한 번 미리 받아 둔다 (처음 눌러도 바로 보이게)
+function prefetch() {
+  if (PRE_DONE || typeof google === 'undefined' || !google.script) return;
+  PRE_DONE = true;
+  [['table', { sheet: '신청자' }], ['board'], ['outbox'], ['docs'], ['docTpls']].forEach(function (x) {
+    var key = x[0] + '|' + JSON.stringify(x[1] || {});
+    if (!RC[key]) fetchRead(key, x[0], x[1], true).catch(function () {});
+  });
+}
+// 다른 탭으로 옮긴 뒤에 도착한 응답은 그리지 않는다 (늦게 온 화면이 지금 탭을 덮지 않게)
+function sameTab(pr, action) {
+  var tab = TAB;
+  return action === 'boot' ? pr : new Promise(function (ok, no) { pr.then(function (v) { if (TAB === tab) ok(v); }, no); });
 }
 function run(action, p) {
   if (!READS[action]) {
@@ -457,7 +471,7 @@ function run(action, p) {
     }, function () {});
     return Promise.resolve(JSON.parse(hit.s));
   }
-  return fetchRead(key, action, p).then(JSON.parse);
+  return sameTab(fetchRead(key, action, p).then(JSON.parse), action);
 }
 function copy(text) {
   if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).catch(function () { fallbackCopy(text); });
@@ -2027,14 +2041,6 @@ TABS.coord = renderCoord;
 GROUPS[0].tabs.splice(3, 0, ['coord', '강사 일정 조율']);
 
 go('dash');
-// 자주 여는 탭은 첫 화면이 뜬 뒤 미리 받아 둔다 (처음 눌러도 바로 보이게)
-setTimeout(function () {
-  if (typeof google === 'undefined' || !google.script) return;
-  [['table', { sheet: '신청자' }], ['board'], ['outbox'], ['docs'], ['docTpls']].forEach(function (x) {
-    var key = x[0] + '|' + JSON.stringify(x[1] || {});
-    if (!RC[key]) fetchRead(key, x[0], x[1], true).catch(function () {});
-  });
-}, 2500);
 </script>
 </body>
 </html>
