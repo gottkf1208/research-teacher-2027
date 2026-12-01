@@ -432,7 +432,7 @@
   function renderInfo(v) {
     var termOpts = C.terms.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
     v.innerHTML = '<div class="narrow">' +
-      '<div class="box" style="margin-bottom:28px"><b style="color:var(--navy)">이수증과 나이스 연수 이력에 그대로 들어가는 정보예요.</b><br><span class="note">틀리면 이수 처리가 늦어져요. 잘못 넣었다면 같은 이름·휴대폰으로 다시 제출하면 최신 내용으로 바뀌어요.' +
+      '<div class="box" style="margin-bottom:28px"><b style="color:var(--navy)">이수증과 나이스 연수 이력에 그대로 들어가는 정보예요.</b><br><span class="note">생년월일, 나이스 개인번호, 소속 학교, 소속 교육청이 맞는지 꼭 본인이 직접 확인해 주세요. 정확히 적지 않아 이수 등재에 문제가 생기면 본인 책임이 될 수 있어요. 잘못 넣었다면 같은 이름·휴대폰으로 다시 제출하면 최신 내용으로 바뀌어요.' +
       ' 마감 <b style="color:var(--danger)">' + esc(infoDue()) + '</b>' + '</span></div>' +
       '<form class="form" id="infoForm" novalidate>' +
       field('수강 기수', true, '<select name="term"><option value="">선택</option>' + termOpts + '</select>', 'term') +
@@ -440,12 +440,13 @@
       field('생년월일', true, '<input type="text" name="birth" inputmode="numeric" maxlength="10" placeholder="19850315">', 'birth', '숫자 8자리로 입력하면 자동으로 정리돼요.') +
       field('휴대폰', true, '<input type="tel" name="phone" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000">', 'phone') +
       field('시도교육청', true, '<select name="sido"><option value="">선택</option>' + SIDO.map(function (s) { return '<option>' + s + '</option>'; }).join('') + '</select>', 'sido', '근무하는 학교가 속한 교육청을 골라 주세요.') +
-      field('학교명', true, '<input type="text" name="school" placeholder="OO초등학교">', 'school', '"OO초", "OO중"처럼 줄이지 말고 정식 명칭으로 적어 주세요.') +
+      field('학교명', true, '<input type="text" name="school" placeholder="OO초등학교">', 'school', '"OO초", "OO중"처럼 줄이지 말고 정식 명칭으로 적어 주세요. 파견 중이라면 원래 소속 학교를 적어 주세요.') +
       field('나이스 개인번호', true, '<input type="text" name="neis" autocapitalize="characters" placeholder="J123456789" maxlength="10">', 'neis', '영문 1자 + 숫자 9자. 나이스 > 나의 메뉴 > 인사기록에서 확인할 수 있어요.') +
       field('이메일', true, '<input type="email" name="email" autocomplete="email" placeholder="name@example.com">', 'email', '환불·이수 안내를 이메일로 보내 드려요.') +
       '</form>' + agreeBox() +
       '<div class="btns"><button class="btn navy" id="infoSubmit"><i class="xi-check"></i>이수정보 제출</button></div></div>';
     var f = $('#infoForm');
+    $('.agree', v).insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="selfok"> 본인이 직접 작성했고, 이수정보를 정확하게 적었음을 확인합니다.</label>');
     autoPhone(f.phone);
     f.birth.addEventListener('blur', function () {
       var b = normBirth(f.birth.value);
@@ -468,6 +469,7 @@
       if (!/^[A-Z][0-9]{9}$/.test(d.neis)) bad = setErr(f, 'neis', '나이스 개인번호는 영문 1자 + 숫자 9자예요. (예: J123456789)') || true;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) bad = setErr(f, 'email', '이메일 형식을 확인해 주세요.') || true;
       if (!$('#agree').checked) { alertBox('개인정보 수집·이용에 동의해 주세요.'); bad = true; }
+      else if (!$('#selfok').checked) { alertBox('본인이 직접 정확하게 적었는지 확인란에 체크해 주세요.'); bad = true; }
       if (bad) return focusErr(f);
       submit(this, 'info', d, function (res) {
         v.innerHTML = '<div class="narrow"><div class="result"><i class="xi-check-circle-o"></i><h4>' + (res.updated ? '이수정보가 수정됐어요' : '이수정보가 제출됐어요') + '</h4>' +
