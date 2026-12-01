@@ -56,12 +56,20 @@ function scBuild_() {
   });
   return { lecs: lecs, days: days, arr: arr, at: scTime_(new Date()) };
 }
+// PM(운영 책임자)은 3일 내내 참석하므로 가능 여부를 묻지 않는다. 설정 'PM상시참석'에 이름을 쉼표로 적는다
+function scPm_() { return String(settings_()['PM상시참석'] || '박성춘,김햇살').split(',').map(function (x) { return x.trim(); }).filter(String); }
 function scPeople_() {
   var sh = scSheet_('강사조율', SC_RESP), v = sh.getDataRange().getValues(), out = [];
+  var pm = scPm_(), lecs = (scAll_().base || {}).lecs || [];
   for (var i = 1; i < v.length; i++) {
     if (!clean_(v[i][0])) continue;
     var r = null; try { r = v[i][3] ? JSON.parse(v[i][3]) : null; } catch (e) {}
-    out.push({ row: i + 1, name: clean_(v[i][0]), code: clean_(v[i][1]), at: scTime_(v[i][2]), resp: r, memo: clean_(v[i][4]), seen: scTime_(v[i][5]) });
+    var p = { row: i + 1, name: clean_(v[i][0]), code: clean_(v[i][1]), at: scTime_(v[i][2]), resp: r, memo: clean_(v[i][4]), seen: scTime_(v[i][5]) };
+    if (pm.indexOf(p.name) >= 0) {
+      p.pm = true; p.resp = { at: 'PM', pm: true, items: {}, avail: {}, reason: '', note: 'PM이라 1·2기 모두 3일 내내 참석해요.' };
+      lecs.forEach(function (l) { if (l.name === p.name || l.all) p.resp.items[l.id] = { ok: true }; });
+    }
+    out.push(p);
   }
   return out;
 }
@@ -90,6 +98,7 @@ function scMine_(base, name) { return base.lecs.filter(function (l) { return l.n
 
 // ───────────────────────── 강사 페이지 (공개 API) ─────────────────────────
 function teacherApi_(action, d) {
+  if (/^teacher(Hub|Info|Mat|File)/.test(action)) return teacherHub_(action, d);   // 강의자료 · 공지 · 내 정보 (Teacher.gs)
   var cache = CacheService.getScriptCache(), fails = Number(cache.get('scFail') || 0);
   if (fails > 40) return { ok: false, error: '잠시 뒤에 다시 시도해 주세요.' };
   var lock = LockService.getScriptLock();
@@ -142,7 +151,7 @@ function teacherApi_(action, d) {
       people: people.map(function (p) {
         var r = p.resp || {}, its = {};
         Object.keys(r.items || {}).forEach(function (id) { its[id] = { ok: r.items[id].ok, wishes: r.items[id].wishes || [] }; });
-        return { name: p.name, status: SC.statusOf(p.resp, scMine_(st.base, p.name)), at: p.at, avail: r.avail || {}, items: its, replies: r.replies || {} };
+        return { name: p.name, status: SC.statusOf(p.resp, scMine_(st.base, p.name)), at: p.at, avail: r.avail || {}, items: its, replies: r.replies || {}, pm: !!p.pm };
       })
     };
   } finally { try { lock.releaseLock(); } catch (e) {} }
@@ -206,7 +215,7 @@ function schedApi_(action, p) {
   var log = scSheet_('조율기록', SC_LOG).getDataRange().getValues().slice(1).slice(-60).reverse().map(function (r) { return { at: scTime_(r[0]), who: clean_(r[1]), what: clean_(r[2]) }; });
   var s = settings_();
   return { ok: true, base: st.base, draft: st.draft || { arr: st.base.arr }, final: st.final || null, pins: st.pins || {}, due: clean_(st.due), notice: clean_(st.notice),
-    people: scPeople_().map(function (x) { return { name: x.name, code: x.code, at: x.at, resp: x.resp, memo: x.memo, seen: x.seen }; }), log: log, site: s['사이트주소'] || '' };
+    people: scPeople_().map(function (x) { return { name: x.name, code: x.code, at: x.at, resp: x.resp, memo: x.memo, seen: x.seen, pm: !!x.pm }; }), log: log, site: s['사이트주소'] || '' };
 }
 function scCheckArr_(st, arr, SC) {
   if (!arr || !scSameIds_(arr, st.base.arr)) throw new Error('시간표의 강의 구성이 기준안과 달라요. 화면을 새로 고친 뒤 다시 해 주세요.');
