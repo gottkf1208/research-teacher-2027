@@ -1,0 +1,120 @@
+{
+ "code": [
+  [
+   "  ['입금마감', '2026-12-18', '확정 문자와 FAQ에 들어가요'],",
+   "  ['입금마감', '2026-12-23', '1기 입금 마감. 확정 문자와 내 현황에 들어가요'],\n  ['입금마감_2기', '2027-01-05', '2기 입금 마감'],"
+  ],
+  [
+   "['연수기간_1기', '2027-01-11~2027-01-13', '이수대장 연수시작·종료일자 (초안: 날짜 확정되면 고치고 seedCurriculum2027 다시 실행)'],",
+   "['연수기간_1기', '2027-01-25~2027-01-27', '이수대장 연수시작·종료일자 (2027 계획서 기준)'],"
+  ],
+  [
+   "['연수기간_2기', '2027-02-01~2027-02-03', ''],",
+   "['연수기간_2기', '2027-02-15~2027-02-17', ''],"
+  ],
+  [
+   "    pay: { account: s['입금계좌'] || '', due: (function (d) { return d ? (d.getMonth() + 1) + '월 ' + d.getDate() + '일' : ''; })(toDate_(s['입금마감'])) },",
+   "    pay: (function () {\n      var f = function (d) { return d ? (d.getMonth() + 1) + '월 ' + d.getDate() + '일' : ''; };\n      var dues = {}, list = [];\n      terms.forEach(function (t, i) { var v = f(toDate_(s['입금마감_' + t] || (i ? '' : s['입금마감']))) || f(toDate_(s['입금마감'])); dues[t] = v; if (v) list.push(t + ' ' + v); });\n      var same = terms.every(function (t) { return dues[t] === dues[terms[0]]; });\n      return { account: s['입금계좌'] || '', due: same ? (dues[terms[0]] || '') : list.join(' · '), dues: dues };\n    })(),"
+  ],
+  [
+   "var allow = ['입금계좌', '입금마감', ",
+   "var allow = ['입금계좌', '입금마감', '입금마감_2기', "
+  ],
+  [
+   "  [0, '13:00', '15:00', 2, '연구하는 교사의 길', '박성춘 교수님', '주강사'],",
+   "  [0, '13:00', '15:00', 2, '교사 주도 현장 연구의 가치와 연구윤리', '박성춘 교수님 (전 서울대학교 교수)', '주강사'],"
+  ],
+  [
+   "  [0, '15:00', '18:00', 3, '디지털교육 연구대회의 실제', '이대형', '교사강사'],",
+   "  [0, '15:00', '18:00', 3, '디지털교육연구대회의 실제', '이대형 선생님 (미림마이스터고)', '교사강사'],"
+  ],
+  [
+   "  [1, '13:00', '15:00', 2, '수업혁신 사례 연구 (초등)', '미정', '교사강사'],",
+   "  [1, '13:00', '15:00', 2, '수업혁신사례연구대회의 실제(초등)', '변은정 선생님', '교사강사'],"
+  ],
+  [
+   "  [1, '15:00', '17:00', 2, '수업혁신 사례 연구 (중등)', '한세웅', '교사강사'],",
+   "  [1, '15:00', '17:00', 2, '수업혁신사례연구대회의 실제(중등)', '한세웅 선생님', '교사강사'],"
+  ],
+  [
+   "  [1, '17:00', '18:00', 1, '연구 주제 선정 (실습)', '김햇살', '실습'],",
+   "  [1, '17:00', '18:00', 1, '[실습] 현장 맞춤 연구 주제 선정', '김햇살 선생님 (종덕초)', '실습'],"
+  ],
+  [
+   "  [2, '13:00', '15:00', 2, '인성교육 실천사례 연구', '방정은', '교사강사'],",
+   "  [2, '13:00', '15:00', 2, '인성교육실천사례연구대회의 실제', '방정은 선생님', '교사강사'],"
+  ],
+  [
+   "  [2, '15:00', '17:00', 2, '영상·방송 연구대회의 실제', '미정', '교사강사'],",
+   "  [2, '15:00', '17:00', 2, '수업 영상 촬영 및 편집 방법(영상·방송연구대회)', '이영균 선생님', '교사강사'],"
+  ],
+  [
+   "  [2, '17:00', '18:00', 1, '연구하는 교사되기 로드맵 (종합 질의응답)', '박성춘 교수님', '종합']",
+   "  [2, '17:00', '18:00', 1, '연구하는 교사되기 로드맵(종합 질의응답)', '박성춘 교수님 외 강사진', '종합']"
+  ],
+  [
+   "var fix = { '연수기간_1기': ['2027-02-01~2027-02-03', '2027-01-11~2027-01-13'], '연수기간_2기': ['2027-02-04~2027-02-06', '2027-02-01~2027-02-03'] };",
+   "var fix = { '연수기간_1기': ['2027-01-11~2027-01-13', '2027-01-25~2027-01-27'], '연수기간_2기': ['2027-02-01~2027-02-03', '2027-02-15~2027-02-17'] };"
+  ],
+  [
+   "  // 예전 기본값(2/1~3, 2/4~6)이 남아 있으면 초안 날짜로 바꿈",
+   "  // 예전 초안 날짜(1/11~13, 2/1~3)가 남아 있으면 계획서 날짜로 바꿈"
+  ],
+  [
+   "신청 기간은 12월 3일 10:00부터 12월 10일까지이고, 1기와 2기를 같은 기간에 받아요.",
+   "신청 기간은 1기가 12월 7일(월) 10:00부터 12월 18일(금) 18:00까지, 2기가 12월 21일(월) 10:00부터 12월 31일(목) 18:00까지예요."
+  ],
+  [
+   "입금 마감일(12월 18일)까지",
+   "입금 마감일(1기 12월 23일, 2기 1월 5일)까지"
+  ],
+  [
+   "1기(1/11~13)와 2기(2/1~3)",
+   "1기(1/25~27)와 2기(2/15~17)"
+  ],
+  [
+   "1기는 1월 11일(월)~13일(수), 2기는 2월 1일(월)~3일(수)이에요.",
+   "1기는 1월 25일(월)~27일(수), 2기는 2월 15일(월)~17일(수)이에요."
+  ],
+  [
+   "확정 문자를 받은 뒤 12월 18일까지",
+   "확정 문자를 받은 뒤 입금 마감일(1기 12월 23일, 2기 1월 5일)까지"
+  ],
+  [
+   "입금 마감일은 12월 18일이에요.",
+   "입금 마감일은 1기 12월 23일, 2기 1월 5일이에요."
+  ],
+  [
+   "(1기 1월 13일, 2기 2월 3일)",
+   "(1기 1월 27일, 2기 2월 17일)"
+  ],
+  [
+   "1기는 1월 10일, 2기는 1월 31일까지예요.",
+   "1기는 1월 24일, 2기는 2월 14일까지예요."
+  ],
+  [
+   "    if (body.action === 'status') return json_(lookupStatus_(body.data || {}));   // 읽기만 하므로 줄 서지 않는다\n",
+   "    if (body.action === 'status') return json_(lookupStatus_(body.data || {}));   // 읽기만 하므로 줄 서지 않는다\n    if (/^teacher/.test(String(body.action))) return json_(teacherApi_(body.action, body.data || {}));   // 강사 페이지 (Sched.gs)\n"
+  ],
+  [
+   "      case 'assignSave': return assignSave_(p);\n",
+   "      case 'assignSave': return assignSave_(p);\n      case 'schedHtml': case 'schedGet': case 'schedDraft': case 'schedConfirm': case 'schedReopen': case 'schedMeta': case 'schedMemo': case 'schedCode': case 'schedClear': case 'schedRebase':\n        return schedApi_(action, p);   // 강사 일정 조율 (Sched.gs)\n"
+  ]
+ ],
+ "admin": [
+  [
+   ".replace(/\\{입금마감\\}/g, s['입금마감'] ? (function (v) { var m = String(v).match(/(\\d+)-(\\d+)-(\\d+)/); return m ? +m[2] + '월 ' + +m[3] + '일' : String(v); })(s['입금마감']) : '(설정에서 입금마감 입력)')",
+   ".replace(/\\{입금마감\\}/g, (function () { var f = function (v) { var m = String(v || '').match(/(\\d+)-(\\d+)-(\\d+)/); return m ? +m[2] + '월 ' + +m[3] + '일' : String(v || ''); }; var a = f(s['입금마감']), b = f(s['입금마감_2기']) || a; if (!a) return '(설정에서 입금마감 입력)'; return term === '2기' ? b : term || a === b ? a : '1기 ' + a + ', 2기 ' + b; })())"
+  ],
+  [
+   "'</b><em>' + esc(String(S0['입금마감'] || '').slice(0, 10)) + ' 마감 · 설정 탭에서 바꿔요</em>'",
+   "'</b><em>1기 ' + esc(String(S0['입금마감'] || '').slice(5, 10)) + ' · 2기 ' + esc(String(S0['입금마감_2기'] || S0['입금마감'] || '').slice(5, 10)) + ' 마감 · 설정 탭에서 바꿔요</em>'"
+  ],
+  [
+   "refreshBoot().then(function () { go('dash'); });",
+   "// ══════════ 강사 일정 조율 (화면은 Sched.html, 서버는 Sched.gs) ══════════\nfunction renderCoord() {\n  if (window.SchedAdmin) return window.SchedAdmin.mount($('#main'));\n  var gas = typeof google !== 'undefined' && google.script;\n  (gas ? run('schedHtml') : Promise.all([fetch('Sched.html').then(function (r) { return r.text(); }), fetch('../assets/sched-core.js').then(function (r) { return r.text(); })]).then(function (x) { return { html: x[0], core: x[1].slice(x[1].indexOf('function schedCore_()'), x[1].indexOf(\"if (typeof window\")) }; })).then(function (r) {\n    var box = document.createElement('div'); box.innerHTML = r.html;\n    $$('style', box).forEach(function (st) { document.head.appendChild(st); });\n    var el = document.createElement('script');\n    el.textContent = 'var SC = (' + r.core + ')();\\n' + $$('script', box).map(function (x) { return x.textContent; }).join('\\n');\n    document.body.appendChild(el);\n    window.SchedAdmin.mount($('#main'));\n  });\n}\nTABS.coord = renderCoord;\nGROUPS[0].tabs.splice(3, 0, ['coord', '강사 일정 조율']);\n\nrefreshBoot().then(function () { go('dash'); });"
+  ]
+ ],
+ "codeDone": "teacherApi_(body.action",
+ "adminDone": "function renderCoord()"
+}
