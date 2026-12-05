@@ -289,10 +289,10 @@
   // 홍보 포스터 2장: 화면에는 1400px, 누르면 원본 크기
   function posterHtml() {
     var one = function (n, cap) {
-      return '<figure><a href="assets/poster/poster' + n + '_full.jpg" target="_blank" rel="noopener"><img src="assets/poster/poster' + n + '.jpg" alt="' + cap + '" width="1400" height="1978" loading="lazy"></a>' +
-        '<figcaption><b>' + cap + '</b><span><a href="assets/poster/poster' + n + '_full.jpg" target="_blank" rel="noopener">크게 보기</a><a href="assets/poster/poster' + n + '_full.jpg" download="2027_연구하는교사되기_포스터' + n + '.jpg">내려받기</a></span></figcaption></figure>';
+      return '<figure><a href="assets/poster/poster' + n + '_full.jpg?p=2" target="_blank" rel="noopener"><img src="assets/poster/poster' + n + '.jpg?p=2" alt="' + cap + '" width="1400" height="1978" loading="lazy"></a>' +
+        '<figcaption><b>' + cap + '</b><span><a href="assets/poster/poster' + n + '_full.jpg?p=2" target="_blank" rel="noopener">크게 보기</a><a href="assets/poster/poster' + n + '_full.jpg?p=2" download="2027_연구하는교사되기_포스터' + n + '.jpg">내려받기</a></span></figcaption></figure>';
     };
-    return '<h3 class="sec">홍보 포스터</h3><div class="posters">' + one(1, '연수 안내 · 강사진') + one(2, '2026 수강생 찐 후기') + '</div>';
+    return '<h3 class="sec">홍보 포스터</h3><div class="posters">' + one(1, '연수 안내 · 강사진') + one(2, '2026 수강생 찐 후기') + '</div><p style="margin-top:10px;font-size:14px"><a href="assets/poster/2027_research_teacher_poster.pdf" download="2027_연구하는교사되기_홍보포스터.pdf">포스터 2장을 PDF 한 파일로 받기</a></p>';
   }
   function renderGuide(v) {
     var s = C.site;
@@ -301,7 +301,7 @@
       row('기수', C.terms.join(' / ')) + row('연수 방식', '실시간 원격(Zoom), 기수별 15시간') +
       row('이수 기준', s.criteria) + (s.fee ? row('연수비', won(s.fee)) : '') +
       '</table><h3 class="sec">이렇게 진행돼요</h3><div class="steps">' +
-      '<div><b>STEP 1</b><strong>연수원 신청·입금</strong>교육연수원 홈페이지에서 신청(1기 12.14.~12.24. / 2기 12.28.~1.7.), 확정 문자를 받은 뒤 마감일(1기 12.30. / 2기 1.12.)까지 입금</div>' +
+      '<div><b>STEP 1</b><strong>연수원 신청·입금</strong>교육연수원 홈페이지에서 신청(1·2기 모두 12.14.~12.31.), 확정 문자를 받은 뒤 마감일(1.8.)까지 입금</div>' +
       '<div><b>STEP 2</b><strong>이수정보 입력</strong>이 사이트에서 마감 전까지 입력</div>' +
       '<div><b>STEP 3</b><strong>연수 참여·이수</strong>Zoom 출석 80% 이상 → 이수증·나이스 등재(연수원)</div>' +
       '</div><h3 class="sec">꼭 확인해 주세요</h3><table class="info-table">' +
@@ -329,7 +329,7 @@
   function md(d) { var m = String(d).match(/\d+-(\d+)-(\d+)/); return m ? +m[1] + '.' + +m[2] : d; }
   // 신청·확정·입금 일정(1기·2기 공통, 2026-11-19 확정). 바뀌면 여기와 FAQ를 같이 고친다.
   var termSteps = function (apply, sms, due) { return [['신청 기간', apply, '교육연수원 홈페이지에서 신청해요. 마감 뒤 메일·전화 추가 신청은 받지 않아요'], ['확정 문자', sms, '신청한 휴대폰 번호로 입금 안내와 함께 보내 드려요'], ['입금 마감', due, '입금자명은 이름+휴대폰 뒷 4자리, 개인 계좌이체만 받아요']]; };
-  var TERM_INFO = { '1기': termSteps('2026.12.14.(월) 10:00 ~ 12.24.(목) 18:00', '2026.12.24.(목) 18:00 이후', '2026.12.30.(수)까지'), '2기': termSteps('2026.12.28.(월) 10:00 ~ 2027.1.7.(목) 18:00', '2027.1.7.(목) 18:00 이후', '2027.1.12.(화)까지') };
+  var TERM_INFO = { '1기': termSteps('2026.12.14.(월) 10:00 ~ 12.31.(목) 18:00', '2026.12.31.(목) 18:00 이후', '2027.1.8.(금)까지'), '2기': termSteps('2026.12.14.(월) 10:00 ~ 12.31.(목) 18:00', '2026.12.31.(목) 18:00 이후', '2027.1.8.(금)까지') };
   function hmTxt(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); }
   // 강사 사진: 지난번에 받아 둔 것으로 먼저 그리고, 한 번만 새로 받아 바뀐 것을 채운다
   var PH_KEY = 'snu27_photos', PH = null, phBusy = null;
@@ -356,7 +356,7 @@
     var n = 0, total = 0, people = [], seen = {};
     var bare = function (s) { return String(s || '').replace(/\s*(교수님|선생님)\s*$/, '').replace(/\s/g, ''); };
     var PI = {}; (C.people || []).forEach(function (p) { PI[p.name] = p; });
-    var FB = { '박성춘': { img: 'assets/people/park.jpg', org: '전 서울대학교 교수 · ㈜키인컨설팅 대표', bio: '2023 교육부 장관 표창' }, '이대형': { img: 'assets/people/lee.jpg' } };   // 아직 내지 않은 자료는 포스터에 실린 것으로
+    var FB = { '박성춘': { img: 'assets/people/park.jpg', org: '전 서울대학교 교수 · 서울대 교육연수원 부원장 · 현 ㈜키인컨설팅 대표', bio: '2023 교육부 장관 표창 · 2021 국회교육위원장 표창 · 2007 미국 사회과교육학회 최우수논문상' }, '이대형': { img: 'assets/people/lee.jpg' } };   // 아직 내지 않은 자료는 포스터에 실린 것으로
     Object.keys(FB).forEach(function (k) { var p = PI[k] = PI[k] || { name: k }; if (!p.photo) p.img = FB[k].img; if (!p.org && FB[k].org) p.org = FB[k].org; if (!p.bio && !p.awards && FB[k].bio) p.bio = FB[k].bio; });
     var shortOrg = function (o) { return String(o || '').trim().split(/\s+/).pop(); };
     var cards = days.map(function (d, i) {
