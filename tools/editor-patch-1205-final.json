@@ -1,0 +1,38 @@
+{
+ "admin": [
+  [
+   "d: '연수 승인과 개설(연수원 시스템 세팅)에 필요해요.', hwp: [has('plan' + (i + 1)) ? 'plan' + (i + 1) : '', 'plan'].filter(String) }; });",
+   "d: '연수 승인과 개설(연수원 시스템 세팅)에 필요해요.', hwp: [has('plan' + (i + 1)) ? 'plan' + (i + 1) : '', 'plan'].filter(String), raw: has('plan' + (i + 1)) ? 'plan' + (i + 1) : '' }; });\n  var gm = has('gongmun') ? [{ key: 'gongmun', t: '직무연수 신설 관련 공문(키인컨설팅)', tag: '공문', d: '연수 신설과 관련해 키인컨설팅 이름으로 연수원에 내는 공문이에요. 올려 둔 최종본 파일이 그대로 내려받아져요.', raw: 'gongmun' }] : [];"
+  ],
+  [
+   "hwp: [has('planp') ? 'planp' : 'plan'] }]) },",
+   "hwp: [has('planp') ? 'planp' : 'plan'], raw: has('planp') ? 'planp' : '' }]).concat(gm) },"
+  ],
+  [
+   "작성해서 연수원에 회신해요.', hwp: ['photo'] },",
+   "작성해서 연수원에 회신해요.', hwp: ['photo'], raw: has('photo_pdf') ? 'photo_pdf' : '' },"
+  ],
+  [
+   "'회신': 'b-navy', '필요할 때만': 'b-gray' };",
+   "'회신': 'b-navy', '공문': 'b-navy', '필요할 때만': 'b-gray' };"
+  ],
+  [
+   "        if (it.go) act = it.go.map(function (g) { return '<button class=\"btn line\" data-go=\"' + g[0] + '\">' + esc(g[1]) + '</button>'; }).join('');\n",
+   "        if (it.go) act = it.go.map(function (g) { return '<button class=\"btn line\" data-go=\"' + g[0] + '\">' + esc(g[1]) + '</button>'; }).join('');\n        if (it.raw) act = '<button class=\"btn navy\" data-raw=\"' + it.raw + '\" title=\"' + esc(rawName(it.raw)) + '\">최종본 그대로 받기</button>' + act.replace(/btn navy/g, 'btn line');\n"
+  ],
+  [
+   "    $$('[data-go]').forEach(function (x) { x.onclick = function () { go(x.dataset.go); }; });\n    $$('[data-mark]')",
+   "    $$('[data-go]').forEach(function (x) { x.onclick = function () { go(x.dataset.go); }; });\n    $$('[data-raw]').forEach(function (x) { x.onclick = function () { rawGet(x); }; });\n    $$('[data-mark]')"
+  ],
+  [
+   "function dotPeriod(v) {",
+   "// 올려 둔 최종본 파일을 한 글자도 바꾸지 않고 그대로 내려받는다\nfunction rawName(id) { var f = (SNU.files || []).filter(function (x) { return x.id === id; })[0]; return f ? f.name : id; }\nfunction rawGet(btn) {\n  var id = btn.dataset.raw; btn.disabled = true;\n  formFile(id).then(function (b64) {\n    var s = atob(b64), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);\n    saveBlob(new Blob([u], { type: 'application/octet-stream' }), rawName(id)); toast('올려 둔 최종본 그대로 내려받았어요.', 4000);\n  }).catch(function (e) { toast(e && e.message || String(e), 5000); }).then(function () { btn.disabled = false; });\n}\nfunction dotPeriod(v) {"
+  ]
+ ],
+ "forms": [
+  [
+   "'photo', 'targets', 'appoint'];",
+   "'photo', 'targets', 'appoint', 'gongmun'];"
+  ]
+ ]
+}
