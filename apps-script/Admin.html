@@ -1119,7 +1119,7 @@ var MAIL_UI = { id: 'open', term: '', due: '', extra: {} };
 function addBizDays(n) { var d = new Date(Date.now() + 9 * 3600e3); while (n > 0) { d.setUTCDate(d.getUTCDate() + 1); var w = d.getUTCDay(); if (w && w < 6) n--; } return d.toISOString().slice(0, 10); }
 function periodK(v) { var p = String(v || '').split('~'); return p[0] && p[0].trim() ? koDate(p[0].trim()) + (p[1] ? ' ~ ' + koDate(p[1].trim()) : '') : ''; }
 function koDate(s) { if (!s) return ''; var m = String(s).match(/(\d{4})-(\d{2})-(\d{2})/); if (!m) return s; var d = new Date(Date.UTC(+m[1], m[2] - 1, +m[3])); return (+m[2]) + '월 ' + (+m[3]) + '일(' + '일월화수목금토'[d.getUTCDay()] + ')'; }
-var APPLY_2027 = { '1기': ['12월 14일(월) 10:00', '12월 24일(목) 18:00'], '2기': ['12월 28일(월) 10:00', '2027년 1월 7일(목) 18:00'] };   // 수강 신청 기간 (2026-12-05 확정)
+var APPLY_2027 = { '1기': ['12월 14일(월) 10:00', '12월 31일(목) 18:00'], '2기': ['12월 14일(월) 10:00', '12월 31일(목) 18:00'] };   // 수강 신청 기간 (2026-12-05 밤 확정, 1·2기 공통)
 var MAIL_KINDS = [
   { grp: '준비', id: 'open', task: 'T01', t: '개설 협조 · 역할 분담 확인', att: ['운영계획서(1기).hwpx', '운영계획서(2기).hwpx', '홍보용 계획서.hwpx', '포스터'],
     s: function () { return '[연구하는 교사되기 2027] 직무연수 개설 협조 요청 및 운영 사항 확인'; },
