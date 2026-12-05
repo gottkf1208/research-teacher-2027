@@ -130,3 +130,17 @@ function tcPhotoCheck() {
   var r = tcPublicPhotos_().photos, out = Object.keys(r).map(function (k) { return k + ' ' + r[k].slice(0, 22) + ' ' + r[k].length; }).join('\n');
   Logger.log(out + '\n' + tcPublicPeople_().map(function (p) { return p.name + ' | ' + p.org + ' | 학위 ' + (p.degree ? 'O' : 'X') + ' 약력 ' + p.bio.length + ' 입상 ' + p.awards.length + ' 사진 ' + (p.photo ? 'O' : 'X'); }).join('\n'));
 }
+
+// 강사 일정 조율에 저장된 기준안·응답 속 강의명도 같이 바꾼다 (강의 id는 순서로 매겨져 그대로)
+function shift1205b() {
+  var sh = SpreadsheetApp.getActive().getSheetByName('시간표조율'), n = 0; if (!sh) return 'no sheet';
+  var v = sh.getDataRange().getValues(), a = '"' + SHIFT1205.title[0] + '"', b = '"' + SHIFT1205.title[1] + '"';
+  for (var r = 0; r < v.length; r++) for (var c = 0; c < v[r].length; c++) {
+    var s = v[r][c]; if (typeof s !== 'string' || s.indexOf(a) < 0) continue;
+    sh.getRange(r + 1, c + 1).setValue(s.split(a).join(b)); n++;
+  }
+  try { if (typeof MEMO_ !== 'undefined') MEMO_ = null; } catch (e) {}
+  try { bust_(); } catch (e) {}
+  Logger.log('시간표조율 ' + n + '칸');
+  return n;
+}
