@@ -85,6 +85,7 @@ function tcInfoSave_(me, d) {
   var rg = I.sh.getRange(I.row || I.sh.getLastRow() + 1, 1, 1, I.h.length);
   rg.setNumberFormat('@'); rg.setValues([row]);
   scLog_(me.name, '내 정보를 ' + (I.row ? '고쳤어요.' : '입력했어요.'));
+  bust_();   // 연수생 사이트 강사 소개에 바로 반영
   try {
     MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: '[연수알림] 강사 정보 입력: ' + me.name + ' 강사님',
       body: me.name + ' 강사님이 강사 페이지에서 내 정보를 ' + (I.row ? '고쳤어요.' : '입력했어요.') + '\n운영자 페이지 > 설정 > 강사 정보에서 확인해 주세요.\n\n— 연구하는 교사되기 2027 (자동 발송)' });
@@ -167,3 +168,45 @@ function teacherHub_(action, d) {
   var m = tcMats_(me.name);
   return { ok: true, notices: tcNotices_(), info: tcInfo_(me.name), mats: m.mine, shared: m.others, files: files };
 }
+
+// ───────── 연수생 사이트 강사 소개 (공개) ─────────
+// 동의한 강사의 소속·학위·약력·연구 입상 경력·사진만 내보낸다. 연락처·생년월일·주민등록번호·계좌·공문용 이력은 내보내지 않는다
+function tcPublicRows_() {
+  var out = [];
+  try {
+    var I = tcInfoSheet_(), v = I.sh.getDataRange().getValues(), g = function (r, k) { var j = I.h.indexOf(k); return j >= 0 ? String(cellOut_(r[j]) || '').trim() : ''; };
+    for (var i = 1; i < v.length; i++) {
+      var name = g(v[i], '성명').replace(/\s/g, '');
+      if (!name || !g(v[i], '동의시각')) continue;
+      out.push({ name: name, org: g(v[i], '소속'), pos: g(v[i], '직위'), degree: g(v[i], '학위'), bio: g(v[i], '약력'), awards: g(v[i], '연구·입상 경력'), pid: (g(v[i], '사진').match(/[-\w]{25,}/) || [''])[0] });
+    }
+  } catch (e) {}
+  return out;
+}
+function tcPublicPeople_() {
+  return tcPublicRows_().map(function (p) { return { name: p.name, org: p.org, pos: p.pos, degree: p.degree, bio: p.bio, awards: p.awards, photo: p.pid ? p.pid.slice(-6) : '' }; });
+}
+// 사진은 드라이브 비공개 파일이라 줄인 그림(긴 변 480px)을 글자로 바꿔 보낸다. 6시간 동안 기억해 둔다
+function tcPublicPhotos_() {
+  var cache = CacheService.getScriptCache(), out = {};
+  tcPublicRows_().forEach(function (p) {
+    if (!p.pid) return;
+    var key = 'tcPh_' + p.pid, hit = cache.get(key);
+    if (!hit) { hit = tcThumb_(p.pid, 480); if (hit.length > 95000) hit = tcThumb_(p.pid, 320); if (hit && hit.length <= 95000) { try { cache.put(key, hit, 21600); } catch (e) {} } }
+    if (hit) out[p.name] = hit;
+  });
+  return { ok: true, photos: out };
+}
+function tcThumb_(id, px) {
+  var uri = function (b) { return b && /^image\//.test(String(b.getContentType())) ? 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes()) : ''; };
+  try {
+    var hd = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+    var meta = JSON.parse(UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id + '?fields=thumbnailLink', { headers: hd, muteHttpExceptions: true }).getContentText());
+    if (meta.thumbnailLink) {
+      var r = UrlFetchApp.fetch(String(meta.thumbnailLink).replace(/=s\d+$/, '=s' + px), { headers: hd, muteHttpExceptions: true });
+      if (r.getResponseCode() === 200) { var u = uri(r.getBlob()); if (u) return u; }
+    }
+  } catch (e) {}
+  try { return uri(DriveApp.getFileById(id).getThumbnail()); } catch (e) { return ''; }
+}
+

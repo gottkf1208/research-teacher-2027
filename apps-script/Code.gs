@@ -148,6 +148,7 @@ function doPost(e) {
     if (body.action === 'boardList') return json_(boardList_(body.data || {}));
     if (body.action === 'boardView') return json_(boardView_(body.data || {}));
     if (body.action === 'materials') return json_(materials_(body.data || {}));
+    if (body.action === 'people') return json_(tcPublicPhotos_());   // 강사 소개 사진 (Teacher.gs)
     if (body.action === 'status') return json_(lookupStatus_(body.data || {}));   // 읽기만 하므로 줄 서지 않는다
     if (/^teacher/.test(String(body.action))) return json_(teacherApi_(body.action, body.data || {}));   // 강사 페이지 (Sched.gs)
     if (/^kien/.test(String(body.action))) return json_(kienApi_(body.action, body.data || {}));   // 키인컨설팅 페이지 (Kien.gs)
@@ -211,7 +212,7 @@ function buildContent_() {
     terms: terms, links: links, padlet: s['패들렛_질문'] || '',
     deadlines: { request: fmtDate_(s['셀프신청마감']), info: fmtDate_(s['이수정보마감']) },
     certificate: true,
-    sido: SIDO, notices: notices, faq: faq, schedule: schedule,
+    sido: SIDO, notices: notices, faq: faq, schedule: schedule, people: tcPublicPeople_(),
     refund: { wait: s['환불소요'] || '접수 후 7일 이내', rule: s['환불규정'] || '' },
     pay: (function () {
       var f = function (d) { return d ? (d.getMonth() + 1) + '월 ' + d.getDate() + '일' : ''; };
@@ -1364,7 +1365,7 @@ function boardReply_(p) {
 // 1·2기 동일 15차시, 매일 13:00~18:00. 날짜는 설정의 연수기간_1기/2기를 따른다.
 var CURRICULUM_2027 = [
   [0, '13:00', '15:00', 2, '교사 주도 현장 연구의 가치와 연구윤리', '박성춘 교수님 (전 서울대학교 교수)', '주강사'],
-  [0, '15:00', '18:00', 3, '디지털교육연구대회의 실제', '이대형 선생님 (미림마이스터고)', '교사강사'],
+  [0, '15:00', '18:00', 3, '디지털교육연구대회의 실제(1시간 강의 + 2시간 디지털도구실습)', '이대형 선생님 (미림마이스터고)', '교사강사'],
   [1, '13:00', '15:00', 2, '수업혁신사례연구대회의 실제(초등)', '변은정 선생님', '교사강사'],
   [1, '15:00', '17:00', 2, '수업혁신사례연구대회의 실제(중등)', '한세웅 선생님', '교사강사'],
   [1, '17:00', '18:00', 1, '[실습] 현장 맞춤 연구 주제 선정', '김햇살 선생님 (종덕초)', '실습'],

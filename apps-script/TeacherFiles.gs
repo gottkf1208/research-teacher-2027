@@ -55,6 +55,7 @@ function tcFileChunk_(me, d) {
       if (I.row) I.sh.getRange(I.row, c).setValue(file.getUrl());
       else { var row = I.h.map(function (k) { return k === '성명' ? me.name : k === '사진' ? file.getUrl() : ''; }); I.sh.appendRow(row); }
       scLog_(me.name, '프로필 사진을 올렸어요.');
+      bust_();
     } else {
       try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
       s.x.link = file.getUrl(); s.x.kind = '파일'; s.x.fileId = id;
