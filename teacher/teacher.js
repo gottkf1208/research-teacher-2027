@@ -238,7 +238,7 @@
 
   // 보조강사 참여 희망 (날짜별)
   function drawAssist() {
-    $('#sa').innerHTML = '<h2><i>＋</i>보조강사 참여 희망</h2><p class="lead">보조강사는 다른 강사님 강의 시간에 Zoom 채팅을 살피고 출석·퇴실 체크 안내를 도와주시는 역할이에요. 운영 책임자가 3일 내내 상주하니 꼭 맡으셔야 하는 건 아니에요. 함께해 주실 수 있는 날이 있으면 눌러 주세요.</p>' +
+    $('#sa').innerHTML = '<h2><i>＋</i>보조강사 참여 희망</h2><p class="lead">보조강사는 다른 강사님 강의 시간에 Zoom 채팅을 살피고 출석체크 안내를 도와주시는 역할이에요. 운영 책임자가 3일 내내 상주하니 꼭 맡으셔야 하는 건 아니에요. 함께해 주실 수 있는 날이 있으면 눌러 주세요.</p>' +
       Object.keys(D.days).map(function (t) {
         return '<div class="as-row"><span class="term">' + esc(t) + '</span><div class="whos">' + D.days[t].map(function (x, i) {
           return '<button type="button" class="' + (UI.assist[t + ':' + i] ? 'on' : '') + '" data-k="' + esc(t + ':' + i) + '">' + (i + 1) + '일차 ' + esc(md(x.date)) + '(' + esc(x.dow) + ')</button>';

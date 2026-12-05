@@ -736,18 +736,27 @@ h3.sec::before { background: var(--pink); }
 .tt-how span { font-size: 15px; } .tt-how a { color: var(--blue); font-weight: 700; text-decoration: underline; }
 .tt-people { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .tt-people { align-items: start; }
-.tt-people > li { padding: 18px; border: 1px solid var(--line); border-radius: 16px; }
-.pp-top { display: flex; gap: 14px; align-items: center; }
-.pp-top > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.pp-top b { font-size: 16.5px; } .pp-top em { font-style: normal; font-size: 13px; color: var(--blue); font-weight: 700; } .pp-top div span { font-size: 13.5px; color: var(--gray-1); margin-top: 3px; line-height: 1.5; }
+.tt-people > li { border: 1px solid var(--line); border-radius: 16px; background: #fff; transition: border-color .15s, box-shadow .15s; }
+.tt-people > li:has(summary:hover), .tt-people > li:has(details[open]) { border-color: var(--blue); }
+.tt-people > li:has(details[open]) { box-shadow: 0 6px 18px rgba(30, 60, 120, .08); }
+.tt-people summary { list-style: none; cursor: pointer; display: block; border-radius: 16px; }
+.tt-people summary::-webkit-details-marker { display: none; }
+.tt-people summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.pp-top { display: flex; gap: 14px; align-items: flex-start; padding: 18px 18px 0; min-height: 132px; }
+.tt-people > li > .pp-top { padding-bottom: 18px; min-height: 177px; }
+.pp-top > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-top: 4px; }
+.pp-top b { font-size: 16.5px; } .pp-top em { font-style: normal; font-size: 13px; color: var(--blue); font-weight: 700; line-height: 1.5; } .pp-top div span { font-size: 13.5px; color: var(--gray-1); margin-top: 3px; line-height: 1.5; }
 .pp-ph { flex: none; width: 88px; height: 88px; border-radius: 50%; overflow: hidden; background: var(--soft-2); display: grid; place-items: center; color: var(--blue); font-size: 34px; }
 .pp-ph img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; display: block; }
-.pp-bio { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--ink-2); line-height: 1.6; }
+.pp-more { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 18px; padding: 11px 0 12px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 700; color: var(--blue); }
+.pp-more i { font-style: normal; } .pp-more .pp-open, details[open] .pp-more .pp-closed { display: none; } details[open] .pp-more .pp-open { display: inline; }
+.pp-more::after { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+details[open] .pp-more::after { transform: translateY(2px) rotate(-135deg); }
+.pp-bio { margin: 0 18px; padding: 14px 0 18px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--ink-2); line-height: 1.6; }
 .pp-bio p { margin: 0 0 6px; font-weight: 700; }
 .pp-bio ul { list-style: none; margin: 0; padding: 0; } .pp-bio ul li { position: relative; padding-left: 11px; } .pp-bio ul li::before { content: ""; position: absolute; left: 0; top: .72em; width: 4px; height: 4px; border-radius: 50%; background: var(--gray-2); }
-.pp-bio details { margin-top: 8px; } .pp-bio summary { cursor: pointer; color: var(--blue); font-weight: 700; font-size: 13px; } .pp-bio details ul { margin-top: 6px; }
 @media (max-width: 1024px) { .tt-steps { grid-template-columns: repeat(2, 1fr); } .tt-people { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 720px) { .tt-steps, .tt-people { grid-template-columns: 1fr; } .tt-how { padding: 4px 16px; } .tt-how li { flex-direction: column; gap: 2px; } .tt-how b { flex: none; } }
+@media (max-width: 720px) { .tt-steps, .tt-people { grid-template-columns: 1fr; } .tt-how { padding: 4px 16px; } .tt-how li { flex-direction: column; gap: 2px; } .tt-how b { flex: none; } .pp-top, .tt-people > li > .pp-top { min-height: 0; } .pp-top { padding-bottom: 14px; } .tt-people > li > .pp-top { padding-bottom: 18px; } }
 
 /* ───── v10: 얼굴 캐릭터, 첫 화면 모션, 버튼·탭·입력칸 공통 규격 ───── */
 /* 공통 규격: 버튼 44px(큰 것 52px), 입력칸 44px, 모서리 10px */

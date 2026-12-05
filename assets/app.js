@@ -13,7 +13,7 @@
   // ───────── 페이지 정의 ─────────
   var GROUPS = {
     guide: { name: '연수 안내', en: '일정과 시간표, 접속 방법을 한 곳에서 확인하세요.', qk: 'snu', tabs: [['guide', '연수 개요'], ['schedule', '일정·시간표'], ['access', '접속 안내']] },
-    attend: { name: '출석체크', en: '연수 당일, 출석하고 강의실에 들어가 퇴실까지 눌러 주세요.', qk: 'teacher', tabs: [] },
+    attend: { name: '출석체크', en: '연수 당일, 출석체크만 누르고 강의실에 들어가요.', qk: 'teacher', tabs: [] },
     materials: { name: '연수자료', en: '강의 자료를 내려받고 바로 볼 수 있어요.', qk: 'researcher', tabs: [] },
     talk: { name: '공지·FAQ', en: '새 소식과 자주 묻는 질문을 먼저 확인해 보세요.', qk: 'researcher', tabs: [['notice', '공지사항'], ['faq', '자주 묻는 질문']] },
     board: { name: '게시판', en: '궁금한 점과 환불 요청을 남기면 운영팀이 답해 드려요.', qk: 'teacher', tabs: [['qna', 'Q&A'], ['refund', '환불 요청']] },
@@ -238,7 +238,7 @@
       var notices = C.notices.slice(0, 5);
       v.innerHTML =
         '<div class="dock"><div class="tiles">' +
-        tile('#/attend', 'xi-check-circle-o', '출석체크', '입실·퇴실 체크') +
+        tile('#/attend', 'xi-check-circle-o', '출석체크', '출석하고 강의실 입장') +
         tile('#/schedule', 'xi-calendar-check', '강의 시간표', '기수별 일정과 강사') +
         tile('#/materials', 'xi-presentation', '연수자료', '강의 자료 내려받기') +
         tile('#/info', 'xi-pen-o', '이수정보 입력', '이수증 발급에 필요') +
@@ -377,7 +377,7 @@
       }).join('');
       var s0 = hm(first.start), e0 = hm(last.end);
       return '<section class="tt-day' + (d.date === ts ? ' today' : '') + '"><header><b>' + (i + 1) + '일차</b><span>' + esc(md(d.date)) + ' (' + esc(d.dow) + ')</span><em>' + esc(first.start) + '~' + esc(last.end) + ' · ' + dh + '시간</em>' + (d.date === ts ? '<i>오늘</i>' : '') + '</header>' +
-        '<p class="tt-flow"><span><b>' + hmTxt(s0 - at.before) + '</b>출석체크 열림</span><span><b>' + esc(first.start) + '</b>강의 시작</span><span><b>' + hmTxt(e0 - at.outBefore) + '</b>퇴실체크</span><span><b>' + esc(last.end) + '</b>종료</span></p><ol>' + lis + '</ol></section>';
+        '<p class="tt-flow"><span><b>' + hmTxt(s0 - at.before) + '</b>출석체크 열림</span><span><b>' + esc(first.start) + '</b>강의 시작</span><span><b>' + esc(last.end) + '</b>종료</span></p><ol>' + lis + '</ol></section>';
     }).join('');
     var info = TERM_INFO[curTerm] || [];
     v.innerHTML = '<div class="tt-tabs">' + C.terms.map(function (t) {
@@ -390,14 +390,15 @@
         (days.length ? '<h3 class="sec" style="margin-top:44px">연수 당일 이렇게 해요</h3><ol class="tt-how">' +
           '<li><b>출석체크</b><span>강의 시작 ' + at.before + '분 전부터 이 사이트 <a href="#/attend">출석체크</a>에서 이름과 휴대폰 번호로 눌러요.</span></li>' +
           '<li><b>강의실 입장</b><span>출석체크를 하면 Zoom 강의실 버튼이 나와요. Zoom 이름은 기수_성명_휴대폰 뒷 4자리(예: 1기_홍길동_1234)로 바꿔 주세요.</span></li>' +
-          '<li><b>퇴실체크</b><span>끝날 때(끝나기 ' + at.outBefore + '분 전부터) 눌러요. 중간에 나가야 하면 나갈 때 눌러 주세요. 출석체크부터 퇴실체크까지 들은 시간을 분 단위로 더해요.</span></li>' +
+          '<li><b>출석 인정</b><span>출석체크만 눌러 주시면 그날은 출석이에요. 퇴실체크는 누르지 않아도 괜찮아요. 깜빡 놓쳤다면 Q&A 게시판에 남겨 주세요. 챙겨 드릴게요.</span></li>' +
           '<li><b>이수</b><span>' + esc(C.site.criteria) + '이면 이수예요. 다른 기수 날짜로 대신 들을 수는 없어요.</span></li></ol>' : '') +
         (people.length ? '<h3 class="sec" style="margin-top:44px">강사진</h3><ul class="tt-people">' + people.map(function (q) {
           var p = PI[bare(q.name)] || {}, lines = function (s) { return String(s || '').split(/\n+/).map(function (x) { return x.replace(/^[\s·•\-–*]+/, '').trim(); }).filter(String); };
           var bio = lines(p.bio), aw = lines(p.awards), main = bio.length ? bio : aw, more = bio.length ? aw.filter(function (x) { return bio.indexOf(x) < 0; }) : [];
           var ul = function (a) { return '<ul>' + a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'; };
-          return '<li><div class="pp-top"><span class="pp-ph"' + (p.photo ? ' data-ph="' + esc(p.name) + '"' : '') + '>' + (p.img && !/외 강사진/.test(q.name) ? '<img src="' + p.img + '" alt="">' : '<i class="' + (/외 강사진/.test(q.name) ? 'xi-users' : 'xi-user-o') + '"></i>') + '</span><div><b>' + esc(q.name) + '</b>' + ((p.org || q.org) ? '<em>' + esc(p.org || q.org) + '</em>' : '') + '<span>' + q.titles.map(esc).join('<br>') + '</span></div></div>' +
-            (p.degree || main.length ? '<div class="pp-bio">' + (p.degree ? '<p>' + esc(p.degree) + '</p>' : '') + (main.length ? ul(main) : '') + (more.length ? '<details><summary>연구·입상 경력 더 보기</summary>' + ul(more) + '</details>' : '') + '</div>' : '') + '</li>';
+          var has = p.degree || main.length || more.length;
+          return '<li>' + (has ? '<details><summary>' : '') + '<div class="pp-top"><span class="pp-ph"' + (p.photo ? ' data-ph="' + esc(p.name) + '"' : '') + '>' + (p.img && !/외 강사진/.test(q.name) ? '<img src="' + p.img + '" alt="">' : '<i class="' + (/외 강사진/.test(q.name) ? 'xi-users' : 'xi-user-o') + '"></i>') + '</span><div><b>' + esc(q.name) + '</b>' + ((p.org || q.org) ? '<em>' + esc(p.org || q.org) + '</em>' : '') + '<span>' + q.titles.map(esc).join('<br>') + '</span></div></div>' +
+            (has ? '<span class="pp-more"><i class="pp-closed">약력·경력 보기</i><i class="pp-open">접기</i></span></summary><div class="pp-bio">' + (p.degree ? '<p>' + esc(p.degree) + '</p>' : '') + (main.length ? ul(main) : '') + (more.length ? ul(more) : '') + '</div></details>' : '') + '</li>';
         }).join('') + '</ul>' : '')) +
       '<p class="note" style="margin-top:20px">강사와 강의 순서는 사정에 따라 일부 바뀔 수 있어요. 바뀌면 이 화면에 가장 먼저 반영돼요. 강의 사이 쉬는 시간은 확정되면 안내할게요.</p>';
     $$('.tt-tabs button', v).forEach(function (b) { b.onclick = function () { curTerm = b.dataset.t; renderSchedule(v, brief); }; });
@@ -411,9 +412,9 @@
       }).join('') +
       ('<tr><th>연수자료</th><td><a class="btn line" style="height:40px;padding:0 18px" href="#/materials">연수자료 보기</a></td></tr>' + '') +
       '</table><h3 class="sec">출석이 인정되려면</h3><div class="box"><ul style="margin:0;padding-left:20px">' +
-      '<li>연수 당일 <a href="#/attend" style="text-decoration:underline"><b>출석체크</b></a>에서 출석하고 강의실에 들어가, 끝날 때 <b>퇴실체크</b>까지 눌러 주세요. 둘 다 있어야 그날 출석이 인정돼요.</li>' +
+      '<li>연수 당일 <a href="#/attend" style="text-decoration:underline"><b>출석체크</b></a>만 눌러 주시면 그날은 출석이에요. 누르면 강의실(Zoom) 버튼이 바로 나와요.</li>' +
       '<li>Zoom 이름은 <b>기수_성명_휴대폰 뒷 4자리</b>(예: 1기_홍길동_1234)로 바꿔 주세요.</li>' +
-      '<li>카메라를 켜고 참여해 주세요. 장시간 자리 비움은 출석으로 인정되지 않을 수 있어요.</li>' +
+      '<li>출석체크를 놓쳤다면 <a href="#/qna?w=1" style="text-decoration:underline">Q&A 게시판</a>에 남겨 주세요. 확인해서 챙겨 드릴게요.</li>' +
       '<li>' + esc(C.site.criteria) + '이어야 이수돼요.</li></ul></div></div>';
   }
 
@@ -549,17 +550,17 @@
     var me = loadMe() || {};
     var a = C.attend || { before: 30, outBefore: 20, need: 12 };
     v.innerHTML = '<div class="narrow">' +
-      '<ol class="att-steps"><li id="st1" class="on"><b>1</b>출석체크</li><li id="st2"><b>2</b>강의실 입장</li><li id="st3"><b>3</b>퇴실체크</li></ol>' +
+      '<ol class="att-steps"><li id="st1" class="on"><b>1</b>출석체크</li><li id="st2"><b>2</b>강의실 입장</li><li id="st3"><b>3</b>수강</li></ol>' +
       '<form class="form" id="atForm" novalidate>' +
       field('성명', true, '<input type="text" name="name" autocomplete="name" placeholder="연수 신청할 때 쓴 이름" value="' + esc(me.name || '') + '">', 'name') +
       field('휴대폰', true, '<input type="tel" name="phone" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000" value="' + esc(me.phone || '') + '">', 'phone', '같은 이름이 여러 분 계셔서 휴대폰 번호로 본인을 확인해요.') +
-      '<label class="remember"><input type="checkbox" id="atRemember"' + (me.name ? ' checked' : '') + '> 이 기기에 기억하기 (퇴실할 때 다시 안 써도 돼요)</label>' +
+      '<label class="remember"><input type="checkbox" id="atRemember"' + (me.name ? ' checked' : '') + '> 이 기기에 기억하기 (다음에 다시 안 써도 돼요)</label>' +
       '</form>' +
       '<div class="att-actions"><button class="btn navy big" id="atIn"><i class="xi-check-circle-o"></i>출석체크하고 강의실 입장</button><button class="btn line big" id="atOut"><i class="xi-log-out"></i>퇴실체크</button></div>' +
       '<div id="atOut2"></div>' +
       '<div class="box" style="margin-top:32px"><b>출석 인정 방법</b><ul style="margin:8px 0 0;padding-left:20px" class="note">' +
-      '<li>출석체크는 연수 시작 <b>' + a.before + '분 전</b>부터, 퇴실체크는 끝날 때(끝나기 <b>' + a.outBefore + '분 전</b>부터) 눌러 주세요. 중간에 나가야 하면 나갈 때 누르면 그때까지 들은 시간이 분 단위로 인정돼요.</li>' +
-      '<li>출석과 퇴실이 <b>둘 다</b> 있어야 그날 출석으로 인정돼요. Zoom이 끊겨서 다시 들어올 때도 출석체크를 다시 누르면 강의실 링크가 나와요.</li>' +
+      '<li>출석체크는 연수 시작 <b>' + a.before + '분 전</b>부터 누를 수 있어요. 출석체크만 눌러 주시면 그날은 출석이에요.</li>' +
+      '<li>퇴실체크는 누르지 않아도 괜찮아요. Zoom이 끊겨서 다시 들어올 때는 출석체크를 다시 누르면 강의실 링크가 나와요.</li>' +
       '<li>' + esc(C.site.criteria) + '이어야 이수돼요. (인정 ' + a.need + '시간 이상)</li>' +
       '<li>Zoom 이름은 <b>기수_성명_휴대폰 뒷 4자리</b>(예: 1기_홍길동_1234)로 바꿔 주세요.</li>' +
       '<li>깜빡했거나 오류가 났다면 <a href="#/qna" style="text-decoration:underline">Q&A 게시판</a>에 남겨 주세요. 운영팀이 확인해요.</li></ul></div></div>';
@@ -587,7 +588,7 @@
       out.innerHTML = '<div class="result" style="margin-top:28px"><i class="xi-check-circle-o"></i><h4>' + esc(r.time) + ' 출석 완료' + test + '</h4>' +
         '<p class="note">' + esc(r.term) + ' · ' + esc(wd(r.date)) + ' (' + esc(r.start) + '~' + esc(r.end) + ')' + (r.late > 0 ? '<br>시작 시각보다 ' + r.late + '분 늦게 출석했어요.' : '') + '</p>' +
         (r.zoom ? '<a class="btn navy big" id="zoomGo" href="' + esc(r.zoom) + '" target="_blank" rel="noopener" style="margin-top:12px"><i class="xi-video-camera"></i>강의실(Zoom) 입장</a>' : '<p class="note"><b>강의실 링크가 아직 등록되지 않았어요.</b> 오픈채팅 공지를 확인해 주세요.</p>') +
-        '<p class="note" style="margin-top:16px">연수가 끝나면 이 화면에서 <b>퇴실체크</b>를 꼭 눌러 주세요.</p></div>';
+        '<p class="note" style="margin-top:16px">오늘 출석은 이걸로 끝이에요. 강의실에서 만나요 : )</p></div>';
       var z = $('#zoomGo'); if (z) z.onclick = function () { $('#st2').className = 'done'; $('#st3').className = 'on'; };
     } else {
       $('#st1').className = 'done'; $('#st2').className = 'done'; $('#st3').className = 'done';
@@ -759,7 +760,7 @@
       }).join('') : '<span class="note">남긴 글이 없어요.</span>') + '</div></div>' +
       (a && a.state !== '취소' ? '<div class="status-row"><div>Zoom 강의실</div><div>' + (open ? (L.zoom ? '<a class="btn navy" style="height:40px;padding:0 18px" href="' + esc(L.zoom) + '" target="_blank" rel="noopener"><i class="xi-video-camera"></i>Zoom 입장</a> <span class="note">출석은 <a href="#/attend" style="text-decoration:underline">출석체크</a>를 먼저 눌러 주세요.</span>' : '<span class="note">Zoom 링크는 연수 전날 여기에 올라와요.</span>') : lock) + '</div></div>' +
         '<div class="status-row"><div>오픈채팅방</div><div>' + (open ? (L.kakao ? '<a class="btn line" style="height:40px;padding:0 18px" href="' + esc(L.kakao) + '" target="_blank" rel="noopener"><i class="xi-kakaotalk"></i>' + esc(a.term) + ' 오픈채팅 들어가기</a>' : '<span class="note">오픈채팅방 주소는 준비되는 대로 여기에 올라와요.</span>') : lock) + '</div></div>' +
-        '<div class="status-row"><div>연수자료 · 출석</div><div>' + (open ? '<a class="btn line" style="height:40px;padding:0 18px" href="#/materials">연수자료 보기</a> <a class="btn line" style="height:40px;padding:0 18px" href="#/attend">출석체크 · 퇴실체크</a>' : lock) + '</div></div>' : '') +
+        '<div class="status-row"><div>연수자료 · 출석</div><div>' + (open ? '<a class="btn line" style="height:40px;padding:0 18px" href="#/materials">연수자료 보기</a> <a class="btn line" style="height:40px;padding:0 18px" href="#/attend">출석체크</a>' : lock) + '</div></div>' : '') +
       '<div class="status-row"><div>연수비 납입증명서</div><div>' + (r.certificate ? '<button class="btn line" style="height:40px;padding:0 18px" id="certBtn"><i class="xi-print"></i>증명서 보기 · PDF 저장</button>' : '<span class="note"><i class="xi-lock-o"></i> 입금 확인 후 발급할 수 있어요.</span>') + '</div></div>' +
       '</div><div id="certOut"></div></div>';
     if (r.certificate) $('#certBtn').onclick = function () { showCert($('#certOut'), r.certificate); };
