@@ -151,6 +151,7 @@ function doPost(e) {
     if (body.action === 'people') return json_(tcPublicPhotos_());   // 강사 소개 사진 (Teacher.gs)
     if (body.action === 'status') return json_(lookupStatus_(body.data || {}));   // 읽기만 하므로 줄 서지 않는다
     if (/^teacher/.test(String(body.action))) return json_(teacherApi_(body.action, body.data || {}));   // 강사 페이지 (Sched.gs)
+    if (/^kien/.test(String(body.action))) return json_(kienApi_(body.action, body.data || {}));   // 키인컨설팅 페이지 (Kien.gs)
   } catch (err) {
     return json_({ ok: false, error: String(err.message || err) });
   }
