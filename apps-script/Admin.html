@@ -289,6 +289,11 @@ input:not([type]) { height: 40px; padding: 0 12px; border: 1px solid #c9d0de; bo
 .as-fs label { display: block; font-size: 12.5px; font-weight: 600; color: var(--gray-1); margin-bottom: 3px; } .as-fs label span { font-weight: 400; color: var(--gray-2); margin-left: 4px; }
 .as-fs input, .as-fs select { width: 100%; }
 .as-warn { font-size: 12.5px; color: var(--danger); } .as-warn:not(:empty) { margin-top: 6px; }
+.as-wishday { margin: -4px 0 10px; font-size: 13px; color: #555; }
+.as-wish { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.as-wish button { border: 1px solid #c9d3e6; background: #fff; border-radius: 14px; padding: 2px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.as-wish button.on { background: #001871; border-color: #001871; color: #fff; }
+.as-wish button:disabled { opacity: .45; cursor: default; }
 .as-sum { position: sticky; top: 12px; border-radius: 12px; padding: 16px; } .as-sum h3 { margin: 0 0 10px; font-size: 15px; }
 .as-sum .tbl th, .as-sum .tbl td { padding: 7px 8px; font-size: 13px; }
 .as-sum details { margin-top: 12px; font-size: 13px; color: #444; } .as-sum summary { cursor: pointer; color: var(--gray-1); } .as-sum ol { margin: 8px 0 6px; padding-left: 18px; } .as-sum li { margin-bottom: 3px; } .as-sum details p { margin: 0; color: var(--gray-1); }
@@ -1900,17 +1905,19 @@ function drawAssign() {
   var idx = []; R.slots.forEach(function (x, i) { if (x.term === term) idx.push(i); });
   var days = {}; idx.forEach(function (i) { (days[R.slots[i].date] = days[R.slots[i].date] || []).push(i); });
   var dk = Object.keys(days).sort();
-  $('#main').innerHTML = '<h2>일정표 · 강사 배정</h2><p class="sub">차시마다 주강사와 보조강사를 정해요. 주강사는 저장하면 연수생 시간표에 그대로 나가고, 보조강사는 운영자 화면에만 보여요.</p>' +
+  $('#main').innerHTML = '<h2>일정표 · 강사 배정</h2><p class="sub">차시마다 주강사와 보조강사를 정해요. 주강사는 저장하면 연수생 시간표에 그대로 나가고, 보조강사는 운영자 화면에만 보여요. 강사님들이 일정 조율에서 낸 보조강사 희망은 날짜마다 이름 버튼으로 떠요. 누르면 그 차시에 들어가요.</p>' +
     '<div class="sms-terms" id="asTerms">' + R.terms.map(function (t) { return '<button data-t="' + esc(t) + '"' + (t === term ? ' class="on"' : '') + '><b>' + esc(t) + '</b><span>' + esc(periodK(per['연수기간_' + t])) + '</span></button>'; }).join('') + '</div>' +
     '<div class="toolbar"><span class="muted" id="asStat"></span><span class="grow"></span>' + (R.terms.length > 1 ? '<button class="btn line" id="asFrom">' + esc(R.terms.filter(function (t) { return t !== term; })[0]) + ' 배정 가져오기</button>' : '') + '<button class="btn line" id="asCopy">배정표 복사</button><button class="btn navy" id="asSave">저장</button></div>' +
     '<datalist id="asNames">' + R.names.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
     '<div class="as-wrap"><div class="as-days">' + (dk.length ? dk.map(function (d, di) {
       var tot = 0; days[d].forEach(function (i) { tot += Number(R.slots[i].hours) || 0; });
-      return '<div class="card as-day"><h3>' + (di + 1) + '일차 <span>' + esc(koDate(d)) + '</span><small>' + tot + '시간</small></h3>' + days[d].map(function (i) {
+      var wish = ((R.wish || {})[term] || {})[di] || [];
+      return '<div class="card as-day"><h3>' + (di + 1) + '일차 <span>' + esc(koDate(d)) + '</span><small>' + tot + '시간</small></h3>' +
+        '<p class="as-wishday">보조강사 희망: ' + (wish.length ? '<b>' + wish.map(esc).join(', ') + '</b>' : '<span class="muted">이 날 희망하신 분이 아직 없어요</span>') + '</p>' + days[d].map(function (i) {
         var x = R.slots[i];
         return '<div class="as-row" data-i="' + i + '"><div class="as-time"><b>' + esc(x.start) + '~' + esc(x.end) + '</b><small>' + esc(x.hours) + '시간</small></div><div><div class="as-title">' + esc(x.title) + '</div><div class="as-fs">' +
           '<div><label>주강사</label><input type="text" class="asWho" list="asNames" value="' + esc(x.who) + '" placeholder="미정"></div>' +
-          '<div><label>보조강사 <span>여러 명은 쉼표로</span></label><input type="text" class="asAs" list="asNames" value="' + esc(x.assts) + '" placeholder="없음"></div>' +
+          '<div><label>보조강사 <span>여러 명은 쉼표로</span></label><input type="text" class="asAs" list="asNames" value="' + esc(x.assts) + '" placeholder="없음">' + (wish.length ? '<div class="as-wish">' + wish.map(function (n) { return '<button type="button" data-n="' + esc(n) + '">+ ' + esc(n) + '</button>'; }).join('') + '</div>' : '') + '</div>' +
           '<div><label>주강사 참여</label><select class="asMode"><option value="">정하지 않음</option>' + ['대면', '원격'].map(function (m) { return '<option' + (x.mode === m ? ' selected' : '') + '>' + m + '</option>'; }).join('') + (x.mode && ['대면', '원격'].indexOf(x.mode) < 0 ? '<option selected>' + esc(x.mode) + '</option>' : '') + '</select></div>' +
           '</div><div class="as-warn"></div></div></div>';
       }).join('') + '</div>';
@@ -1927,6 +1934,7 @@ function drawAssign() {
       as.forEach(function (n) { if (n === main) w.push(n + '님이 주강사와 보조강사에 같이 들어가 있어요.'); (by[n] = by[n] || { m: 0, a: 0, d: {} }).a += h; by[n].d[x.date] = 1; });
       as.forEach(function (n, k) { if (as.indexOf(n) !== k) w.push(n + '님이 보조강사에 두 번 적혀 있어요.'); });
       if (row) $('.as-warn', row).textContent = w.join(' ');
+      if (row) $$('.as-wish button', row).forEach(function (bt) { var on = as.indexOf(bt.dataset.n) >= 0, same = bt.dataset.n === main; bt.classList.toggle('on', on); bt.disabled = same && !on; bt.textContent = (on ? '✓ ' : '+ ') + bt.dataset.n; bt.title = same ? '이 차시의 주강사예요' : ''; });
     });
     $('#asStat').textContent = '차시 ' + idx.length + '개 · 주강사 미정 ' + tbd + '개 · 보조강사 없는 차시 ' + noAs + '개' + (AS_UI.dirty ? ' · 저장 전' : '');
     var ks = Object.keys(by).sort(function (a, b) { return (by[b].m + by[b].a) - (by[a].m + by[a].a) || a.localeCompare(b); });
@@ -1937,6 +1945,11 @@ function drawAssign() {
     $('.asWho', row).oninput = function () { x.who = this.value.trim(); AS_UI.dirty = true; refresh(); };
     $('.asAs', row).oninput = function () { x.assts = this.value; AS_UI.dirty = true; refresh(); };
     $('.asMode', row).onchange = function () { x.mode = this.value; AS_UI.dirty = true; refresh(); };
+    $$('.as-wish button', row).forEach(function (bt) { bt.onclick = function () {
+      var cur = asSplit(x.assts), n = bt.dataset.n, at = cur.map(asBare).indexOf(n);
+      if (at >= 0) cur.splice(at, 1); else cur.push(n);
+      x.assts = cur.join(', '); $('.asAs', row).value = x.assts; AS_UI.dirty = true; refresh();
+    }; });
   });
   $('#asSave').onclick = function () {
     var b = this; b.disabled = true;

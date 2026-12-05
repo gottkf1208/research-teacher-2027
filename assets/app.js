@@ -191,7 +191,7 @@
   // ───────── 홈 ─────────
   function renderHome() {
     document.body.classList.add('is-home');
-    $('#hero').innerHTML = '<section class="home-hero">' + ORBS + '<div class="wrap"><div class="hh-text"><p class="eyebrow"><span class="chip">교원 직무연수</span>서울대학교 사범대학 교육연수원</p><h1>연구하는 교사되기 <em>2027</em></h1><p class="lead">교사를 위한 현장 교육 연구 실천의 방법과 실제</p><div class="hh-tags" id="hhTags"></div><div class="hh-btns"><a class="btn navy" href="#/attend"><i class="xi-check-circle-o"></i>출석체크</a><a class="btn line" href="#/schedule"><i class="xi-calendar-check"></i>강의 시간표</a></div></div>' +
+    $('#hero').innerHTML = '<section class="home-hero">' + ORBS + '<div class="wrap"><div class="hh-text"><p class="eyebrow"><span class="chip">교원 직무연수</span>서울대학교 사범대학 교육연수원</p><h1>연구하는 교사되기 <em>2027</em></h1><p class="lead">교사를 위한 현장 교육 연구 실천의 방법과 실제</p><div class="hh-tags" id="hhTags"></div><div class="hh-btns"><a class="btn navy" href="#/attend"><i class="xi-check-circle-o"></i>출석체크</a><a class="btn line" href="#/schedule"><i class="xi-calendar-check"></i>강의 시간표</a><button type="button" class="btn line" id="hbNotice"><i class="xi-bell-o"></i>공지사항</button><button type="button" class="btn line" id="hbGlance"><i class="xi-list"></i>한눈에 보기</button></div></div>' +
       '<div class="hh-stage"><i class="spk s1"></i><i class="spk s2"></i><i class="spk s3"></i><i class="spk s4"></i><div class="hh-say" id="hhSay" aria-live="polite"></div>' +
       qkHead('snu', 'q1', '서울대 쿼카') + '' +
       qkHead('researcher', 'q2', '연구원 쿼카') + '' +
@@ -200,6 +200,8 @@
     $('#ptitle').innerHTML = '';
     $$('#gnb a').forEach(function (a) { a.classList.remove('on'); });
     qkBind($('#hero'));
+    $('#hbNotice').onclick = function () { loadContent().then(popNotice); };
+    $('#hbGlance').onclick = function () { loadContent().then(popGlance); };
     var v = $('#view');
     v.innerHTML = '<div class="loading">불러오는 중…</div>';
     loadContent().then(function () {
@@ -246,22 +248,39 @@
         tile('#/faq', 'xi-help-o', '자주 묻는 질문', '먼저 찾아보기') +
         '</div><aside class="next">' + next + '</aside></div>' +
         '<section class="hcard"><header><h3><i class="xi-calendar-check"></i>강의 시간표</h3><a href="#/schedule">크게 보기<i class="xi-angle-right-min"></i></a></header><div class="hcard-b" id="homeTT"></div></section>' +
-        '<section class="poster-sec">' + posterHtml() + '</section>' +
-        '<div class="home-grid"><section><div class="sec-row"><h3 class="sec">공지사항</h3><a class="more" href="#/notice">더보기 <i class="xi-plus"></i></a></div>' +
-        (notices.length ? '<ul class="nlist">' + notices.map(function (n) {
-          var m = String(n.date || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
-          return '<li data-i="' + C.notices.indexOf(n) + '"><time>' + (m ? '<b>' + ('0' + m[3]).slice(-2) + '</b><span>' + m[1] + '.' + ('0' + m[2]).slice(-2) + '</span>' : '<span>' + esc(n.date) + '</span>') + '</time><p>' + (n.pinned ? '<span class="chip sm">공지</span>' : '') + esc(n.title) + '</p><i class="xi-angle-right-min"></i></li>';
-        }).join('') + '</ul>' : '<div class="empty">등록된 공지가 없어요.</div>') +
-        '</section><section><div class="sec-row"><h3 class="sec">한눈에 보기</h3></div><div class="glance">' +
-        C.terms.map(function (t) { return '<dl><dt>' + esc(t) + '</dt><dd>' + esc(termRange(t)) + '</dd></dl>'; }).join('') +
-        '<dl><dt>이수 기준</dt><dd>' + esc(C.site.criteria) + '</dd></dl>' +
-        '<dl><dt>이수정보 마감</dt><dd><b>' + esc(infoDue()) + '</b></dd></dl>' +
-        '<dl><dt>문의</dt><dd>Q&A 게시판이 가장 빨라요. <a href="#/qna">글 남기기</a></dd></dl>' +
-        '</div></section></div>';
+        '<section class="poster-sec">' + posterHtml() + '</section>';
       renderSchedule($('#homeTT'), true);
-      $$('.nlist li', v).forEach(function (li) { li.onclick = function () { location.hash = '#/notice?i=' + li.dataset.i; }; });
     }).catch(showLoadError);
     window.scrollTo(0, 0);
+  }
+  // 첫 화면 팝업: 공지사항, 한눈에 보기
+  function homePop(title, html) {
+    var d = document.createElement('dialog'); d.className = 'hpop';
+    d.innerHTML = '<header><h3>' + esc(title) + '</h3><button type="button" class="hpop-x" aria-label="닫기">×</button></header><div class="hpop-b">' + html + '</div><footer><button type="button" class="btn navy hpop-ok">확인</button></footer>';
+    document.body.appendChild(d);
+    var close = function () { if (d.open) d.close(); d.remove(); };
+    $('.hpop-x', d).onclick = close; $('.hpop-ok', d).onclick = close;
+    d.addEventListener('click', function (e) { if (e.target === d) close(); });
+    d.addEventListener('close', function () { d.remove(); });
+    $$('a', d).forEach(function (a) { a.addEventListener('click', close); });
+    d.showModal();
+  }
+  function popNotice() {
+    var ns = C.notices.slice(0, 6);
+    homePop('공지사항', (ns.length ? '<ul class="hpop-n">' + ns.map(function (n) {
+      return '<li><a href="#/notice?i=' + C.notices.indexOf(n) + '"><b>' + (n.pinned ? '<span class="chip sm">공지</span>' : '') + esc(n.title) + '</b><time>' + esc(wd(n.date)) + '</time></a></li>';
+    }).join('') + '</ul>' : '<p class="hpop-e">등록된 공지가 없어요.</p>') + '<p class="hpop-more"><a href="#/notice">공지사항 전체 보기</a></p>');
+  }
+  function popGlance() {
+    var row = function (k, v) { return '<dl><dt>' + k + '</dt><dd>' + v + '</dd></dl>'; };
+    var step = function (i) { return C.terms.map(function (t) { var x = (TERM_INFO[t] || [])[i]; return x ? '<span><em>' + esc(t) + '</em>' + esc(x[1]) + '</span>' : ''; }).join(''); };
+    homePop('한눈에 보기', '<div class="hpop-g">' +
+      row('연수 기간', C.terms.map(function (t) { return '<span><em>' + esc(t) + '</em>' + esc(termRange(t)) + '</span>'; }).join('') + '<span class="sub">매일 13:00~18:00 · 실시간 원격(Zoom)</span>') +
+      row('신청 기간', step(0)) + row('확정 문자', step(1)) + row('입금 마감', step(2)) +
+      row('이수 기준', esc(C.site.criteria)) +
+      row('이수정보 마감', '<b>' + esc(infoDue()) + '</b>') +
+      row('꼭 확인', '신청한 뒤에는 기수(1기↔2기)를 바꿀 수 없어요.') +
+      row('문의', 'Q&A 게시판이 가장 빨라요. <a href="#/qna">글 남기기</a>') + '</div>');
   }
   function tile(href, icon, title, desc) { return '<a class="tile" href="' + href + '"><span class="ic"><i class="' + icon + '"></i></span><b>' + esc(title) + '</b><small>' + esc(desc) + '</small></a>'; }
   function quick(href, icon, title, desc) { return '<a href="' + href + '"><i class="' + icon + '"></i><b>' + esc(title) + '</b><span>' + esc(desc) + '</span></a>'; }
@@ -351,7 +370,9 @@
         var title = String(x.title || ''), lab = /^\[실습\]/.test(title) ? '실습' : /강의\s*\+.*실습/.test(title) ? '강의+실습' : '', t2 = title.replace(/^\[실습\]\s*/, '');
         if (!tbd && !seen[name]) { seen[name] = 1; people.push({ name: name, org: org, titles: [] }); }
         if (!tbd) people.filter(function (q) { return q.name === name; })[0].titles.push(t2);
-        return '<li><div class="tt-time"><b>' + esc(x.start) + '</b><span>~' + esc(x.end) + '</span></div><div class="tt-body"><small>' + (h > 1 ? from + '~' + n : n) + '차시 · ' + h + '시간<em class="' + (lab ? 'lab' : '') + '">' + (lab || '강의') + '</em></small><strong>' + esc(t2) + '</strong>' +
+        var sp = t2.match(/^(.*?)\s*\((\d+시간 강의)\s*\+\s*(\d+시간 .*실습)\)\s*$/), subs = sp ? [sp[2], sp[3].replace('디지털도구실습', '디지털 도구 실습')] : [];
+        return '<li style="flex-grow:' + h + '"><div class="tt-time"><b>' + esc(x.start) + '</b><span>~' + esc(x.end) + '</span></div><div class="tt-body"><small>' + (h > 1 ? from + '~' + n : n) + '차시 · ' + h + '시간<em class="' + (lab ? 'lab' : '') + '">' + (lab || '강의') + '</em></small><strong>' + esc(sp ? sp[1] : t2) + '</strong>' +
+          subs.map(function (t) { return '<span class="tt-sub">' + esc(t) + '</span>'; }).join('') +
           (tbd ? '<span class="tt-who tbd">강사 확정 후 안내</span>' : '<span class="tt-who"><i class="xi-user-o"></i><b>' + esc(name) + '</b>' + (org ? '<span>' + esc(org) + '</span>' : '') + '</span>') + '</div></li>';
       }).join('');
       var s0 = hm(first.start), e0 = hm(last.end);
