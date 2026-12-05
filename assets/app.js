@@ -303,6 +303,17 @@
   var termSteps = function (apply, sms, due) { return [['신청 기간', apply, '교육연수원 홈페이지에서 신청해요. 마감 뒤 메일·전화 추가 신청은 받지 않아요'], ['확정 문자', sms, '신청한 휴대폰 번호로 입금 안내와 함께 보내 드려요'], ['입금 마감', due, '입금자명은 이름+휴대폰 뒷 4자리, 개인 계좌이체만 받아요']]; };
   var TERM_INFO = { '1기': termSteps('2026.12.14.(월) 10:00 ~ 12.24.(목) 18:00', '2026.12.24.(목) 18:00 이후', '2026.12.30.(수)까지'), '2기': termSteps('2026.12.28.(월) 10:00 ~ 2027.1.7.(목) 18:00', '2027.1.7.(목) 18:00 이후', '2027.1.12.(화)까지') };
   function hmTxt(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); }
+  // 강사 사진: 지난번에 받아 둔 것으로 먼저 그리고, 한 번만 새로 받아 바뀐 것을 채운다
+  var PH_KEY = 'snu27_photos', PH = null, phBusy = null;
+  function paintPhotos(v) {
+    var els = $$('.pp-ph[data-ph]', v); if (!els.length) return;
+    var draw = function () { els.forEach(function (el) { var src = PH && PH[el.dataset.ph]; if (src && !el.querySelector('img')) { var im = new Image(); im.alt = ''; im.src = src; el.innerHTML = ''; el.appendChild(im); } }); };
+    var tag = (C.people || []).map(function (p) { return p.name + p.photo; }).join('|');
+    if (!PH) { try { var s = JSON.parse(localStorage.getItem(PH_KEY) || 'null'); if (s && s.tag === tag) PH = s.photos; } catch (e) {} }
+    if (PH) return draw();
+    phBusy = phBusy || api('people').then(function (r) { if (r && r.ok && r.photos) { PH = r.photos; try { localStorage.setItem(PH_KEY, JSON.stringify({ tag: tag, photos: PH })); } catch (e) {} } }, function () {});
+    phBusy.then(function () { phBusy = null; draw(); });
+  }
   function renderSchedule(v, brief) {
     var today = new Date(), ts = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2) + '-' + ('0' + today.getDate()).slice(-2);
     if (!curTerm) {
@@ -315,6 +326,9 @@
     var days = [], byDate = {};
     list.forEach(function (x) { if (!byDate[x.date]) { byDate[x.date] = { date: x.date, dow: x.dow, rows: [] }; days.push(byDate[x.date]); } byDate[x.date].rows.push(x); });
     var n = 0, total = 0, people = [], seen = {};
+    var bare = function (s) { return String(s || '').replace(/\s*(교수님|선생님)\s*$/, '').replace(/\s/g, ''); };
+    var PI = {}; (C.people || []).forEach(function (p) { PI[p.name] = p; });
+    var shortOrg = function (o) { return String(o || '').trim().split(/\s+/).pop(); };
     var cards = days.map(function (d, i) {
       d.rows.sort(function (x, y) { return hm(x.start) - hm(y.start); });
       var first = d.rows[0], last = d.rows[d.rows.length - 1], dh = 0;
@@ -322,10 +336,11 @@
         var h = Math.max(1, Math.round((hm(x.end) - hm(x.start)) / 60)) || 1, from = n + 1; n += h; total += h; dh += h;
         var who = String(x.who || '').trim(), tbd = !who || /미정|섭외/.test(who);
         var m = who.match(/^(.*?)\s*\((.*)\)\s*$/), name = m ? m[1] : who, org = m ? m[2] : '';
-        var title = String(x.title || ''), lab = /실습/.test(title), t2 = title.replace(/^\[실습\]\s*/, '');
+        if (!org && PI[bare(name)]) org = shortOrg(PI[bare(name)].org);
+        var title = String(x.title || ''), lab = /^\[실습\]/.test(title) ? '실습' : /강의\s*\+.*실습/.test(title) ? '강의+실습' : '', t2 = title.replace(/^\[실습\]\s*/, '');
         if (!tbd && !seen[name]) { seen[name] = 1; people.push({ name: name, org: org, titles: [] }); }
         if (!tbd) people.filter(function (q) { return q.name === name; })[0].titles.push(t2);
-        return '<li><div class="tt-time"><b>' + esc(x.start) + '</b><span>~' + esc(x.end) + '</span></div><div class="tt-body"><small>' + (h > 1 ? from + '~' + n : n) + '차시 · ' + h + '시간<em class="' + (lab ? 'lab' : '') + '">' + (lab ? '실습' : '강의') + '</em></small><strong>' + esc(t2) + '</strong>' +
+        return '<li><div class="tt-time"><b>' + esc(x.start) + '</b><span>~' + esc(x.end) + '</span></div><div class="tt-body"><small>' + (h > 1 ? from + '~' + n : n) + '차시 · ' + h + '시간<em class="' + (lab ? 'lab' : '') + '">' + (lab || '강의') + '</em></small><strong>' + esc(t2) + '</strong>' +
           (tbd ? '<span class="tt-who tbd">강사 확정 후 안내</span>' : '<span class="tt-who"><i class="xi-user-o"></i><b>' + esc(name) + '</b>' + (org ? '<span>' + esc(org) + '</span>' : '') + '</span>') + '</div></li>';
       }).join('');
       var s0 = hm(first.start), e0 = hm(last.end);
@@ -345,9 +360,16 @@
           '<li><b>강의실 입장</b><span>출석체크를 하면 Zoom 강의실 버튼이 나와요. Zoom 이름은 기수_성명_휴대폰 뒷 4자리(예: 1기_홍길동_1234)로 바꿔 주세요.</span></li>' +
           '<li><b>퇴실체크</b><span>끝날 때(끝나기 ' + at.outBefore + '분 전부터) 눌러요. 중간에 나가야 하면 나갈 때 눌러 주세요. 출석체크부터 퇴실체크까지 들은 시간을 분 단위로 더해요.</span></li>' +
           '<li><b>이수</b><span>' + esc(C.site.criteria) + '이면 이수예요. 다른 기수 날짜로 대신 들을 수는 없어요.</span></li></ol>' : '') +
-        (people.length ? '<h3 class="sec" style="margin-top:44px">강사진</h3><ul class="tt-people">' + people.map(function (q) { return '<li><b>' + esc(q.name) + '</b>' + (q.org ? '<em>' + esc(q.org) + '</em>' : '') + '<span>' + q.titles.map(esc).join('<br>') + '</span></li>'; }).join('') + '</ul>' : '')) +
+        (people.length ? '<h3 class="sec" style="margin-top:44px">강사진</h3><ul class="tt-people">' + people.map(function (q) {
+          var p = PI[bare(q.name)] || {}, lines = function (s) { return String(s || '').split(/\n+/).map(function (x) { return x.replace(/^[\s·•\-–*]+/, '').trim(); }).filter(String); };
+          var bio = lines(p.bio), aw = lines(p.awards), main = bio.length ? bio : aw, more = bio.length ? aw.filter(function (x) { return bio.indexOf(x) < 0; }) : [];
+          var ul = function (a) { return '<ul>' + a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'; };
+          return '<li><div class="pp-top"><span class="pp-ph"' + (p.photo ? ' data-ph="' + esc(p.name) + '"' : '') + '><i class="' + (/외 강사진/.test(q.name) ? 'xi-users' : 'xi-user-o') + '"></i></span><div><b>' + esc(q.name) + '</b>' + ((p.org || q.org) ? '<em>' + esc(p.org || q.org) + '</em>' : '') + '<span>' + q.titles.map(esc).join('<br>') + '</span></div></div>' +
+            (p.degree || main.length ? '<div class="pp-bio">' + (p.degree ? '<p>' + esc(p.degree) + '</p>' : '') + (main.length ? ul(main) : '') + (more.length ? '<details><summary>연구·입상 경력 더 보기</summary>' + ul(more) + '</details>' : '') + '</div>' : '') + '</li>';
+        }).join('') + '</ul>' : '')) +
       '<p class="note" style="margin-top:20px">강사와 강의 순서는 사정에 따라 일부 바뀔 수 있어요. 바뀌면 이 화면에 가장 먼저 반영돼요. 강의 사이 쉬는 시간은 확정되면 안내할게요.</p>';
     $$('.tt-tabs button', v).forEach(function (b) { b.onclick = function () { curTerm = b.dataset.t; renderSchedule(v, brief); }; });
+    if (!brief) paintPhotos(v);
   }
 
   function renderAccess(v) {
@@ -1023,7 +1045,7 @@
     var wait = function (x) { return new Promise(function (r) { setTimeout(function () { r(x); }, 350); }); };
     if (action === 'content') {
       var sch = [];
-      var CUR = [[0, '13:00', '15:00', '교사 주도 현장 연구의 가치와 연구윤리', '박성춘 교수님 (전 서울대학교 교수)'], [0, '15:00', '18:00', '디지털교육연구대회의 실제', '이대형 선생님 (미림마이스터고)'],
+      var CUR = [[0, '13:00', '15:00', '교사 주도 현장 연구의 가치와 연구윤리', '박성춘 교수님 (전 서울대학교 교수)'], [0, '15:00', '18:00', '디지털교육연구대회의 실제(1시간 강의 + 2시간 디지털도구실습)', '이대형 선생님 (미림마이스터고)'],
         [1, '13:00', '15:00', '수업혁신사례연구대회의 실제(초등)', '변은정 선생님'], [1, '15:00', '17:00', '수업혁신사례연구대회의 실제(중등)', '한세웅 선생님'], [1, '17:00', '18:00', '[실습] 현장 맞춤 연구 주제 선정', '김햇살 선생님 (종덕초)'],
         [2, '13:00', '15:00', '인성교육실천사례연구대회의 실제', '방정은 선생님'], [2, '15:00', '17:00', '수업 영상 촬영 및 편집 방법(영상·방송연구대회)', '이영균 선생님'], [2, '17:00', '18:00', '연구하는 교사되기 로드맵(종합 질의응답)', '박성춘 교수님 외 강사진']];
       [['1기', '2027-01-25'], ['2기', '2027-02-02']].forEach(function (t) {
@@ -1054,13 +1076,16 @@
           { cat: '이수', q: '이수정보를 잘못 입력했어요.', a: '같은 이름과 휴대폰 번호로 이수정보를 다시 제출하면 최신 내용으로 바뀌어요. 메일을 따로 보내지 않으셔도 돼요.' },
           { cat: '이수', q: '이수증은 언제 나오나요?', a: '연수가 끝나고 교육연수원에서 이수 처리를 마치면 발급돼요. 나이스 등재도 연수원에서 진행해요.' }
         ],
-        schedule: sch
+        schedule: sch,
+        people: [{ name: '이대형', org: '서울시 관악구 미림마이스터고등학교', pos: '교사', degree: '○○대학교 교육학 석사', bio: '2025 디지털교육연구대회 전국 1등급\n○○교육청 연구대회 컨설턴트', awards: '2025 디지털교육연구대회 전국 1등급\n2023 수업혁신사례연구대회 서울 1등급', photo: '' },
+          { name: '변은정', org: '경기도 용인시 ○○초등학교', pos: '교사', degree: '', bio: '', awards: '2025 수업혁신사례연구대회 전국 1등급', photo: '' }]
       });
     }
     if (action === 'attend') {
       var t = new Date(), hm = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
       return wait(data.kind === 'in' ? { ok: true, kind: 'in', time: hm, term: '1기', date: t.toISOString().slice(0, 10), start: '13:00', end: '18:00', zoom: 'https://zoom.us/', late: 0, test: true } : { ok: true, kind: 'out', time: hm, test: true });
     }
+    if (action === 'people') return wait({ ok: true, photos: window.DEMO_PHOTOS || {} });
     if (action === 'materials') {
       if (!data.name || !data.phone) return wait({ ok: false, error: '성명과 휴대폰을 입력해 주세요.' });
       return wait({ ok: true, term: '1기', items: [

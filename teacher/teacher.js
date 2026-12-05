@@ -125,7 +125,7 @@
     var row = function (l, join) {
       var it = UI.items[l.id], p = P[l.id];
       return '<div class="lec ' + (it.ok === true ? 'ok' : it.ok === false ? 'adjust' : '') + '" data-id="' + esc(l.id) + '"><div><div class="when"><span class="term">' + esc(l.term) + '</span>' + esc(slotText(p)) + '<small>' + l.hours + '시간</small></div>' +
-        '<h3>' + esc(title(l)) + (join ? '<span class="tag">강사진 함께 참여</span>' : /실습/.test(l.title) ? '<span class="tag">실습</span>' : '') + '</h3></div>' +
+        '<h3>' + esc(title(l)) + (join ? '<span class="tag">강사진 함께 참여</span>' : /^\[실습\]/.test(l.title) ? '<span class="tag">실습</span>' : /강의\s*\+.*실습/.test(l.title) ? '<span class="tag">강의+실습</span>' : '') + '</h3></div>' +
         '<div class="seg"><button type="button" class="yes' + (it.ok === true ? ' on' : '') + '" data-v="1">' + (join ? '참석 가능해요' : '그대로 가능해요') + '</button><button type="button" class="no' + (it.ok === false ? ' on' : '') + '" data-v="0">' + (join ? '참석이 어려워요' : '조정이 필요해요') + '</button></div></div>';
     };
     $('#s1').innerHTML = '<h2><i>1</i>내 강의 시간 확인</h2><p class="lead">기수마다 강의 시간이 있어요. 강의별로 가능한지 눌러 주세요.</p>' +
@@ -515,7 +515,7 @@
       notices: [{ id: 2, date: '2026-12-01', cat: '안내', title: '강사 페이지에서 해 주실 일 3가지', body: '① 일정 조율: 내 강의 시간이 가능한지 알려 주세요.\n② 내 정보: 위촉 공문과 강사비 지급에 필요한 정보를 넣어 주세요.\n③ 강의자료: 강의 초안 → 강의안 → 참고자료 순서로 올려 주세요.', pin: true },
         { id: 3, date: '2026-12-01', cat: '강의 준비', title: '강의 구성에서 꼭 지켜 주실 것', body: '· 강의마다 5~10분은 연수생과 주고받는 시간을 넣어 주세요.\n· 앞뒤 강의와 이어지는 말을 넣어 주세요.', pin: false },
         { id: 4, date: '2026-12-01', cat: '참고자료', title: '2026 킥오프 회의록 (이름 가림)', body: '1. 회의 개요\n* 일시: 2026년 1월 6일(화) 17:13\n* 참석자: 박○○ 교수님, 김○○, 박○○ …', pin: false }],
-      mats: [], shared: [{ id: 1, at: '2026-12-20 21:10', who: '이대형', stage: '초안', lec: '디지털교육연구대회의 실제', title: '디지털교육연구대회의 실제 초안', kind: '파일', link: 'https://example.com', desc: '', open: false, pages: 9 }, { id: 2, at: '2026-12-22 09:30', who: '이대형', stage: '강의안', lec: '디지털교육연구대회의 실제', title: '디지털교육연구대회의 실제 강의안', kind: '파일', link: 'https://example.com', desc: '', open: true }, { id: 3, at: '2026-12-21 18:00', who: '방정은', stage: '초안', lec: '인성교육 실천사례연구대회의 실제', title: '인성교육 강의 초안', kind: '파일', link: 'https://example.com', desc: '', open: false, pages: 7 }] };
+      mats: [], shared: [{ id: 1, at: '2026-12-20 21:10', who: '이대형', stage: '초안', lec: '디지털교육연구대회의 실제(1시간 강의 + 2시간 디지털도구실습)', title: '디지털교육연구대회의 실제 초안', kind: '파일', link: 'https://example.com', desc: '', open: false, pages: 9 }, { id: 2, at: '2026-12-22 09:30', who: '이대형', stage: '강의안', lec: '디지털교육연구대회의 실제(1시간 강의 + 2시간 디지털도구실습)', title: '디지털교육연구대회의 실제 강의안', kind: '파일', link: 'https://example.com', desc: '', open: true }, { id: 3, at: '2026-12-21 18:00', who: '방정은', stage: '초안', lec: '인성교육 실천사례연구대회의 실제', title: '인성교육 강의 초안', kind: '파일', link: 'https://example.com', desc: '', open: false, pages: 7 }] };
     var h = DEMO_HUB, at = '2026-12-22 20:15';
     if (action === 'teacherFileStart') return Promise.resolve({ ok: true, up: 'demo', chunk: 262144 });
     if (action === 'teacherFileChunk' && d._meta && d._meta.kind === 'photo') h.info.photo = true;
@@ -532,7 +532,7 @@
     if (/^teacher(Hub|Info|Mat|File)/.test(action)) return demoHub(action, d);
     if (!DEMO_DB) {
       var H = [2, 3, 2, 2, 1, 2, 2, 1], N = ['박성춘', '이대형', '변은정', '한세웅', '김햇살', '방정은', '이영균', '박성춘'];
-      var T = ['교사 주도 현장 연구의 가치와 연구윤리', '디지털교육연구대회의 실제', '수업혁신사례연구대회의 실제(초등)', '수업혁신사례연구대회의 실제(중등)', '[실습] 현장 맞춤 연구 주제 선정', '인성교육실천사례연구대회의 실제', '수업 영상 촬영 및 편집 방법(영상·방송연구대회)', '연구하는 교사되기 로드맵(종합 질의응답)'];
+      var T = ['교사 주도 현장 연구의 가치와 연구윤리', '디지털교육연구대회의 실제(1시간 강의 + 2시간 디지털도구실습)', '수업혁신사례연구대회의 실제(초등)', '수업혁신사례연구대회의 실제(중등)', '[실습] 현장 맞춤 연구 주제 선정', '인성교육실천사례연구대회의 실제', '수업 영상 촬영 및 편집 방법(영상·방송연구대회)', '연구하는 교사되기 로드맵(종합 질의응답)'];
       var lecs = [], base = {}, days = { '1기': [['2027-01-25', '월'], ['2027-01-26', '화'], ['2027-01-27', '수']], '2기': [['2027-02-02', '화'], ['2027-02-03', '수'], ['2027-02-04', '목']] };
       Object.keys(days).forEach(function (t) {
         days[t] = days[t].map(function (x) { return { date: x[0], dow: x[1] }; });
