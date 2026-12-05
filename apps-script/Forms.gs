@@ -8,7 +8,7 @@
 var FORM_FILE_HEAD = ['ID', '파일명', '순번', '내용'];
 var FORM_DOC_HEAD = ['ID', '양식', '제목', '수정시각', '순번', '내용'];
 var FORM_CHUNK = 40000;
-var SUBMIT_KEYS = ['plan_1기', 'plan_2기', 'planp', 'result', 'roster_1기', 'roster_2기', 'photo', 'targets', 'appoint'];
+var SUBMIT_KEYS = ['plan_1기', 'plan_2기', 'planp', 'result', 'roster_1기', 'roster_2기', 'photo', 'targets', 'appoint', 'gongmun'];
 
 function formsApi_(action, p) {
   switch (action) {

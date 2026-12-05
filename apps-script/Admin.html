@@ -2339,14 +2339,15 @@ function formFile(id) { return SNU_FILES[id] ? Promise.resolve(SNU_FILES[id]) : 
 function dowDate(v, short) { var m = /(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); if (!m) return ''; var d = new Date(+m[1], +m[2] - 1, +m[3]); return (short ? '' : m[1] + '. ') + (+m[2]) + '. ' + (+m[3]) + '.(' + '일월화수목금토'[d.getDay()] + ')'; }
 function snuItems() {
   var T = SNU.terms, has = function (id) { return SNU.files.some(function (f) { return f.id === id; }); };
-  var plans = T.map(function (t, i) { return { key: 'plan_' + t, t: '연수계획서 ' + t, tag: '필수', d: '연수 승인과 개설(연수원 시스템 세팅)에 필요해요.', hwp: [has('plan' + (i + 1)) ? 'plan' + (i + 1) : '', 'plan'].filter(String) }; });
+  var plans = T.map(function (t, i) { return { key: 'plan_' + t, t: '연수계획서 ' + t, tag: '필수', d: '연수 승인과 개설(연수원 시스템 세팅)에 필요해요.', hwp: [has('plan' + (i + 1)) ? 'plan' + (i + 1) : '', 'plan'].filter(String), raw: has('plan' + (i + 1)) ? 'plan' + (i + 1) : '' }; });
+  var gm = has('gongmun') ? [{ key: 'gongmun', t: '직무연수 신설 관련 공문(키인컨설팅)', tag: '공문', d: '연수 신설과 관련해 키인컨설팅 이름으로 연수원에 내는 공문이에요. 올려 둔 최종본 파일이 그대로 내려받아져요.', raw: 'gongmun' }] : [];
   return [
-    { g: '1. 연수 승인 · 개설 단계', items: plans.concat([{ key: 'planp', t: '홍보용 연수계획서', tag: '선택', d: '전국 홍보와 모집에 쓸 별도 계획서예요. 필요할 때만 추가로 보내요.', hwp: [has('planp') ? 'planp' : 'plan'] }]) },
+    { g: '1. 연수 승인 · 개설 단계', items: plans.concat([{ key: 'planp', t: '홍보용 연수계획서', tag: '선택', d: '전국 홍보와 모집에 쓸 별도 계획서예요. 필요할 때만 추가로 보내요.', hwp: [has('planp') ? 'planp' : 'plan'], raw: has('planp') ? 'planp' : '' }]).concat(gm) },
     { g: '2. 연수 이수인증 단계', note: '이수증 발급과 NEIS 등재에 꼭 필요한 서류 2종이에요. 표준 양식은 바꾸면 안 되고, 내용과 개인정보를 빠짐없이 채워야 해요.',
       items: [{ key: 'result', t: '연수결과보고서', tag: '필수', d: '양식 1과 양식 2 가운데 하나를 골라 써요. 파란 안내 글씨는 모두 지우고 내요.', hwp: ['result2', 'result1'] }]
         .concat(T.map(function (t) { return { key: 'roster_' + t, t: '이수생관리부 ' + t, tag: '필수', d: '이수정보확인서와 이수대장이 한 엑셀 파일에 들어 있어요. 최종 이수(Y)로 확정한 분만 들어가요.', xl: 'roster', term: t }; })) },
     { g: '3. 그 밖의 요청', items: [
-      { key: 'photo', t: '연수 사진 활용 동의서', tag: '회신', d: '결과보고서에 실린 사진 3~4장을 연수원 홈페이지 아카이브에 싣는 데 동의하는 서류예요. 작성해서 연수원에 회신해요.', hwp: ['photo'] },
+      { key: 'photo', t: '연수 사진 활용 동의서', tag: '회신', d: '결과보고서에 실린 사진 3~4장을 연수원 홈페이지 아카이브에 싣는 데 동의하는 서류예요. 작성해서 연수원에 회신해요.', hwp: ['photo'], raw: has('photo_pdf') ? 'photo_pdf' : '' },
       { key: 'targets', t: '연수대상자명단', tag: '필요할 때만', d: '연수원이 소속교에 대상자 안내 공문을 보내야 할 때만 내는 엑셀이에요. 우리 연수는 소속교 수강 협조 공문을 발급하지 않기로 했으니, 연수원이 따로 요청할 때만 받아서 보내세요.', xl: 'targets' },
       { key: 'appoint', t: '강사 위촉 공문', tag: '필요할 때만', d: '연수원 명의의 위촉 공문이 필요하면 연수원에 따로 요청해요. 강사 자료에서 표를 복사해 메일에 붙이면 돼요.', go: [['tdoc', '강사 자료'], ['mail', '연수원 메일 전송기']] }] }
   ];
@@ -2355,7 +2356,7 @@ function renderSnu() {
   if (HXE) return hxDraw();
   run('snuBoot').then(function (b) {
     SNU = b;
-    var tagCls = { '필수': 'b-red', '선택': 'b-gray', '회신': 'b-navy', '필요할 때만': 'b-gray' };
+    var tagCls = { '필수': 'b-red', '선택': 'b-gray', '회신': 'b-navy', '공문': 'b-navy', '필요할 때만': 'b-gray' };
     var html = '<h2>연수원 제출 서류</h2><p class="sub">서울대 교육연수원이 요구하는 서류를 여기서 만들어 내려받아요. 한글 문서는 연수원 원본 양식에서 글자만 바뀌고, 엑셀은 구글 시트 내용이 연수원 원본 양식 파일에 그대로 들어가요.</p>';
     snuItems().forEach(function (G) {
       html += '<h3 class="h3">' + esc(G.g) + '</h3>' + (G.note ? '<p class="muted" style="margin:-4px 0 10px">' + esc(G.note) + '</p>' : '') + '<div class="snu-list">';
@@ -2365,6 +2366,7 @@ function renderSnu() {
         if (it.xl) act = (it.term ? '' : '<select data-xterm>' + b.terms.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select>') +
           '<button class="btn line" data-xfill="' + it.key + '">명단에서 다시 채우기</button><button class="btn navy" data-xget="' + it.key + '">엑셀 받기</button>';
         if (it.go) act = it.go.map(function (g) { return '<button class="btn line" data-go="' + g[0] + '">' + esc(g[1]) + '</button>'; }).join('');
+        if (it.raw) act = '<button class="btn navy" data-raw="' + it.raw + '" title="' + esc(rawName(it.raw)) + '">최종본 그대로 받기</button>' + act.replace(/btn navy/g, 'btn line');
         var mine = b.docs.filter(function (d) { return (it.hwp || []).indexOf(d.tpl) >= 0 && (d.key || '') === it.key; });
         html += '<div class="snu-item' + (mark ? ' done' : '') + '" data-item="' + it.key + '" data-xl="' + (it.xl || '') + '" data-term="' + (it.term || '') + '"><div class="snu-main"><b>' + esc(it.t) + '</b> <span class="badge ' + tagCls[it.tag] + '">' + it.tag + '</span>' + (mark ? ' <span class="badge b-ok">제출 ' + esc(dowDate(mark, true)) + '</span>' : '') + '<p>' + esc(it.d) + '</p>' +
           (it.xl === 'roster' ? '<div class="snu-meta"><label>확인기간 <input type="text" data-conf value="' + esc(b.confirm[it.term] || dotPeriod(b.periods[it.term])) + '"></label><label>담당자 <input type="text" data-mgr value="' + esc(b.manager) + '" placeholder="이름"></label></div>' : '') +
@@ -2378,10 +2380,20 @@ function renderSnu() {
     $$('[data-new]').forEach(function (x) { x.onclick = function () { hxOpen(x.dataset.new, '', x.dataset.key); }; });
     $$('[data-open]').forEach(function (x) { x.onclick = function () { hxOpen('', x.dataset.open); }; });
     $$('[data-go]').forEach(function (x) { x.onclick = function () { go(x.dataset.go); }; });
+    $$('[data-raw]').forEach(function (x) { x.onclick = function () { rawGet(x); }; });
     $$('[data-mark]').forEach(function (x) { x.onchange = function () { run('snuMark', { key: x.dataset.mark, value: x.value }).then(function () { toast(x.value ? '제출일을 적었어요.' : '제출 표시를 지웠어요.'); renderSnu(); }); }; });
     $$('[data-xfill]').forEach(function (x) { x.onclick = function () { if (confirm('신청자 명단에서 다시 채울까요? 구글 시트 탭에서 손으로 고친 내용은 지워져요.')) snuExcel(x, true, false); }; });
     $$('[data-xget]').forEach(function (x) { x.onclick = function () { snuExcel(x, false, true); }; });
   });
+}
+// 올려 둔 최종본 파일을 한 글자도 바꾸지 않고 그대로 내려받는다
+function rawName(id) { var f = (SNU.files || []).filter(function (x) { return x.id === id; })[0]; return f ? f.name : id; }
+function rawGet(btn) {
+  var id = btn.dataset.raw; btn.disabled = true;
+  formFile(id).then(function (b64) {
+    var s = atob(b64), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    saveBlob(new Blob([u], { type: 'application/octet-stream' }), rawName(id)); toast('올려 둔 최종본 그대로 내려받았어요.', 4000);
+  }).catch(function (e) { toast(e && e.message || String(e), 5000); }).then(function () { btn.disabled = false; });
 }
 function dotPeriod(v) { var p = String(v || '').split('~'); return p.length === 2 ? p[0].trim().replace(/-/g, '.') + '.~' + p[1].trim().replace(/-/g, '.') + '.' : ''; }
 // 엑셀 서류: 구글 시트 탭을 읽어(없으면 만들고) 연수원 양식 파일에 넣어 내려받는다
