@@ -1946,7 +1946,17 @@ function assignGet_() {
   var names = {};
   try { adminTable_('강사정보').rows.forEach(function (r) { if (clean_(r['성명'])) names[clean_(r['성명'])] = 1; }); } catch (e) {}
   ts.forEach(function (r) { names[clean_(r['강사명'])] = 1; });
-  return { terms: termList_(), slots: slots, names: Object.keys(names).filter(function (n) { return n !== '미정'; }).sort() };
+  // 강사 일정 조율에서 낸 보조강사 참여 희망: { 기수: { 날짜순번(0부터): [이름] } }
+  var wish = {};
+  try {
+    scPeople_().forEach(function (p) {
+      ((p.resp && p.resp.assist) || []).forEach(function (k) {
+        var m = String(k).match(/^(.+):(\d+)$/); if (!m) return;
+        ((wish[m[1]] = wish[m[1]] || {})[m[2]] = wish[m[1]][m[2]] || []).push(p.name);
+      });
+    });
+  } catch (e) {}
+  return { terms: termList_(), slots: slots, names: Object.keys(names).filter(function (n) { return n !== '미정'; }).sort(), wish: wish };
 }
 function assignSave_(p) {
   var term = clean_(p.term), items = p.items || [];

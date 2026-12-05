@@ -900,3 +900,43 @@ h3.sec::before { background: var(--pink); }
 .posters figcaption { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 4px 0; font-size: 14.5px; }
 .posters figcaption span { display: flex; gap: 14px; flex: none; } .posters figcaption span a { color: var(--blue); font-weight: 700; font-size: 13.5px; }
 @media (max-width: 720px) { .posters { grid-template-columns: 1fr; } }
+
+/* 시간표: 세 날짜 카드 높이를 맞추고, 긴 강의는 시간만큼 넉넉하게 */
+.tt-grid { align-items: stretch; }
+.tt-day { display: flex; flex-direction: column; }
+.tt-day ol { flex: 1; display: flex; flex-direction: column; }
+.tt-day li { flex: 1 1 auto; }
+.tt-sub { font-size: 14px; font-weight: 600; color: var(--gray-1); line-height: 1.5; }
+.tt-sub + .tt-who { margin-top: 2px; }
+
+/* 첫 화면 버튼 팝업 */
+.hh-btns button.btn { font-family: inherit; cursor: pointer; }
+.hpop { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 0; border-radius: 20px; box-shadow: 0 20px 50px rgba(20,40,80,.22); color: inherit; overflow: hidden; }
+.hpop[open] { display: flex; flex-direction: column; }
+.hpop::backdrop { background: rgba(15,25,50,.45); }
+.hpop header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px 14px; border-bottom: 1px solid var(--line); }
+.hpop header h3 { margin: 0; font-size: 20px; font-weight: 800; }
+.hpop-x { width: 36px; height: 36px; border: 0; background: none; font-size: 26px; line-height: 1; color: var(--gray-1); cursor: pointer; border-radius: 50%; }
+.hpop-x:hover { background: var(--bg-soft); }
+.hpop-b { padding: 8px 24px 4px; overflow-y: auto; }
+.hpop footer { padding: 14px 24px 20px; display: flex; justify-content: flex-end; }
+.hpop footer .btn { height: 44px; padding: 0 28px; border-radius: 22px; font-family: inherit; cursor: pointer; border: 0; }
+.hpop-g dl { display: flex; gap: 14px; margin: 0; padding: 13px 0; }
+.hpop-g dl + dl { border-top: 1px solid #eef1f6; }
+.hpop-g dt { flex: 0 0 96px; font-size: 14.5px; font-weight: 700; color: var(--blue); }
+.hpop-g dd { margin: 0; font-size: 15.5px; line-height: 1.55; min-width: 0; }
+.hpop-g dd span { display: block; } .hpop-g dd span.sub { color: var(--gray-1); font-size: 14px; }
+.hpop-g dd em { font-style: normal; font-weight: 700; margin-right: 8px; }
+.hpop-g dd b { color: var(--danger); } .hpop-g dd a, .hpop-more a { color: var(--pink-deep); font-weight: 700; text-decoration: underline; }
+.hpop-n { list-style: none; margin: 0; padding: 0; }
+.hpop-n li + li { border-top: 1px solid #eef1f6; }
+.hpop-n a { display: flex; flex-direction: column; gap: 3px; padding: 14px 0; color: inherit; text-decoration: none; }
+.hpop-n b { font-size: 16px; font-weight: 700; line-height: 1.45; } .hpop-n b .chip { margin-right: 6px; }
+.hpop-n time { font-size: 13px; color: var(--gray-1); }
+.hpop-n a:hover b { color: var(--pink-deep); }
+.hpop-more { margin: 10px 0 6px; font-size: 14.5px; } .hpop-e { padding: 24px 0; color: var(--gray-1); }
+@media (max-width: 640px) {
+  .hh-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .hh-btns .btn { padding: 0 8px; justify-content: center; }
+  .hpop header { padding: 16px 18px 12px; } .hpop-b { padding: 6px 18px 2px; } .hpop footer { padding: 12px 18px 16px; }
+  .hpop-g dl { gap: 10px; } .hpop-g dt { flex-basis: 82px; }
+}

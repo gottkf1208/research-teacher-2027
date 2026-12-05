@@ -1,0 +1,34 @@
+{
+ "code": [
+  [
+   "  return { terms: termList_(), slots: slots, names: Object.keys(names).filter(function (n) { return n !== '미정'; }).sort() };\n}",
+   "  // 강사 일정 조율에서 낸 보조강사 참여 희망: { 기수: { 날짜순번(0부터): [이름] } }\n  var wish = {};\n  try {\n    scPeople_().forEach(function (p) {\n      ((p.resp && p.resp.assist) || []).forEach(function (k) {\n        var m = String(k).match(/^(.+):(\\d+)$/); if (!m) return;\n        ((wish[m[1]] = wish[m[1]] || {})[m[2]] = wish[m[1]][m[2]] || []).push(p.name);\n      });\n    });\n  } catch (e) {}\n  return { terms: termList_(), slots: slots, names: Object.keys(names).filter(function (n) { return n !== '미정'; }).sort(), wish: wish };\n}"
+  ]
+ ],
+ "admin": [
+  [
+   "      return '<div class=\"card as-day\"><h3>' + (di + 1) + '일차 <span>' + esc(koDate(d)) + '</span><small>' + tot + '시간</small></h3>' + days[d].map(function (i) {\n        var x = R.slots[i];",
+   "      var wish = ((R.wish || {})[term] || {})[di] || [];\n      return '<div class=\"card as-day\"><h3>' + (di + 1) + '일차 <span>' + esc(koDate(d)) + '</span><small>' + tot + '시간</small></h3>' +\n        '<p class=\"as-wishday\">보조강사 희망: ' + (wish.length ? '<b>' + wish.map(esc).join(', ') + '</b>' : '<span class=\"muted\">이 날 희망하신 분이 아직 없어요</span>') + '</p>' + days[d].map(function (i) {\n        var x = R.slots[i];"
+  ],
+  [
+   "placeholder=\"없음\"></div>' +",
+   "placeholder=\"없음\">' + (wish.length ? '<div class=\"as-wish\">' + wish.map(function (n) { return '<button type=\"button\" data-n=\"' + esc(n) + '\">+ ' + esc(n) + '</button>'; }).join('') + '</div>' : '') + '</div>' +"
+  ],
+  [
+   "    $('.asMode', row).onchange = function () { x.mode = this.value; AS_UI.dirty = true; refresh(); };",
+   "    $('.asMode', row).onchange = function () { x.mode = this.value; AS_UI.dirty = true; refresh(); };\n    $$('.as-wish button', row).forEach(function (bt) { bt.onclick = function () {\n      var cur = asSplit(x.assts), n = bt.dataset.n, at = cur.map(asBare).indexOf(n);\n      if (at >= 0) cur.splice(at, 1); else cur.push(n);\n      x.assts = cur.join(', '); $('.asAs', row).value = x.assts; AS_UI.dirty = true; refresh();\n    }; });"
+  ],
+  [
+   "      if (row) $('.as-warn', row).textContent = w.join(' ');",
+   "      if (row) $('.as-warn', row).textContent = w.join(' ');\n      if (row) $$('.as-wish button', row).forEach(function (bt) { var on = as.indexOf(bt.dataset.n) >= 0, same = bt.dataset.n === main; bt.classList.toggle('on', on); bt.disabled = same && !on; bt.textContent = (on ? '✓ ' : '+ ') + bt.dataset.n; bt.title = same ? '이 차시의 주강사예요' : ''; });"
+  ],
+  [
+   "보조강사는 운영자 화면에만 보여요.</p>'",
+   "보조강사는 운영자 화면에만 보여요. 강사님들이 일정 조율에서 낸 보조강사 희망은 날짜마다 이름 버튼으로 떠요. 누르면 그 차시에 들어가요.</p>'"
+  ],
+  [
+   "\n.as-warn { font-size: 12.5px; color: var(--danger); } .as-warn:not(:empty) { margin-top: 6px; }\n",
+   "\n.as-warn { font-size: 12.5px; color: var(--danger); } .as-warn:not(:empty) { margin-top: 6px; }\n.as-wishday { margin: -4px 0 10px; font-size: 13px; color: #555; }\n.as-wish { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }\n.as-wish button { border: 1px solid #c9d3e6; background: #fff; border-radius: 14px; padding: 2px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }\n.as-wish button.on { background: #001871; border-color: #001871; color: #fff; }\n.as-wish button:disabled { opacity: .45; cursor: default; }\n"
+  ]
+ ]
+}
