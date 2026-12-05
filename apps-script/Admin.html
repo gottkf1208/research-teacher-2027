@@ -422,11 +422,84 @@ var $$ = function (s, el) { return Array.prototype.slice.call((el || document).q
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function qk(kind) { return '<span class="qk-wrap">' + QK(kind) + '</span>'; }
 function toast(msg, ms) { var t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('show'); }, ms || 2600); }
-function run(action, p) {
+function call(action, p, quiet) {
   return new Promise(function (ok, no) {
-    if (typeof google === 'undefined' || !google.script) return ok(MOCK(action, p));
-    google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { toast('오류: ' + (e && e.message || e), 5000); no(e); }).adminApi(action, p || {});
+    if (typeof google === 'undefined' || !google.script) return ok(action === 'dash' ? Object.assign(MOCK('boot', p), { ops: MOCK('ops', p) }) : MOCK(action, p));
+    google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { if (!quiet) toast('오류: ' + (e && e.message || e), 5000); no(e); }).adminApi(action, p || {});
   });
+}
+// ───── 빠르게 보여주기 ─────
+// 한 번 받은 화면은 바로 다시 그리고, 새 내용은 뒤에서 받아 바뀌었을 때만 고쳐 그린다. 저장·삭제 같은 요청을 보내면 받아 둔 것은 모두 버린다.
+var READS = { dash: 1, boot: 1, table: 1, check: 1, people: 1, board: 1, ops: 1, mailCtx: 1, outbox: 1, docs: 1, docTpls: 1, receipts: 1, report: 1, attendance: 1, doc: 1 };
+var RC = {}, RWAIT = {}, RGEN = 0, TOUCHED = false, DASH_USED = false, KEEP_MS = 30 * 60 * 1000, FRESH_MS = 15 * 1000, DASH_KEY = 'snu27admin.dash';
+['input', 'change', 'keydown', 'mousedown'].forEach(function (ev) {
+  document.addEventListener(ev, function (e) { if (e.target && e.target.closest && e.target.closest('#main, #modal')) TOUCHED = true; }, true);
+});
+// 첫 화면만 이 브라우저에 남겨 둔다. 숫자와 업무표뿐이고 이름·연락처 같은 개인정보는 남기지 않는다
+function saveDash(v) {
+  try {
+    var keep = { _old: true, dups: {}, settings: {} };
+    ['email', 'terms', 'byTerm', 'pending', 'issues', 'total', 'ssUrl', 'site', 'board', 'materialsPending', 'outbox', 'kakao', 'ops'].forEach(function (k) { keep[k] = v[k]; });
+    Object.keys(v.settings || {}).forEach(function (k) { if (k.indexOf('연수기간_') === 0) keep.settings[k] = v.settings[k]; });
+    localStorage.setItem(DASH_KEY, JSON.stringify({ at: Date.now(), s: JSON.stringify(keep) }));
+  } catch (e) {}
+}
+function loadDash() {
+  if (DASH_USED) return null;
+  DASH_USED = true;
+  try { var o = JSON.parse(localStorage.getItem(DASH_KEY) || 'null'); return o && o.s && Date.now() - o.at < 7 * 864e5 ? { at: 0, s: o.s, old: true } : null; } catch (e) { return null; }
+}
+function fetchRead(key, action, p, quiet) {
+  if (RWAIT[key]) return RWAIT[key];
+  var gen = RGEN, pr;
+  var done = function () { if (RWAIT[key] === pr) delete RWAIT[key]; };
+  pr = RWAIT[key] = call(action, p, quiet).then(function (v) {
+    done();
+    var s = JSON.stringify(v);
+    if (gen === RGEN) {
+      RC[key] = { at: Date.now(), s: s };
+      if (action === 'dash') { saveDash(v); if (v.ops && !v.ops.empty) RC['ops|{}'] = { at: Date.now(), s: JSON.stringify(v.ops) }; }
+    }
+    return s;
+  }, function (e) { done(); throw e; });
+  return pr;
+}
+// 자주 여는 탭은 페이지를 열 때 함께 받아 둔다 (처음 눌러도 바로 보이게)
+function prefetch() {
+  if (typeof google === 'undefined' || !google.script) return;
+  [['table', { sheet: '신청자' }], ['board'], ['outbox'], ['docs'], ['docTpls']].forEach(function (x) {
+    var key = x[0] + '|' + JSON.stringify(x[1] || {});
+    if (!RC[key]) fetchRead(key, x[0], x[1], true).catch(function () {});
+  });
+}
+// 다른 탭으로 옮긴 뒤에 도착한 응답은 그리지 않는다 (늦게 온 화면이 지금 탭을 덮지 않게)
+function sameTab(pr, action) {
+  var tab = TAB;
+  return action === 'boot' ? pr : new Promise(function (ok, no) { pr.then(function (v) { if (TAB === tab) ok(v); }, no); });
+}
+// 첫 화면 데이터가 아직 오는 중이면 따로 또 부르지 않고 그 응답을 기다려 기본 정보를 채운다
+function bootReady() {
+  var hit = RC['dash|{}'];
+  return (hit ? Promise.resolve(hit.s) : fetchRead('dash|{}', 'dash')).then(function (s) { return setBoot(JSON.parse(s)); });
+}
+function run(action, p) {
+  if (!READS[action]) {
+    RGEN++; RC = {}; RWAIT = {};
+    return call(action, p).then(function (v) { RGEN++; RC = {}; RWAIT = {}; return v; });
+  }
+  var key = action + '|' + JSON.stringify(p || {}), hit = RC[key], now = Date.now();
+  if (!hit && action === 'dash') hit = loadDash();
+  if (hit && now - hit.at < FRESH_MS) return Promise.resolve(JSON.parse(hit.s));
+  if (hit && (hit.old || now - hit.at < KEEP_MS)) {
+    var tab = TAB;
+    fetchRead(key, action, p).then(function (s) {
+      if (s === hit.s || TAB !== tab || !RC[key] || RC[key].s !== s) return;
+      if (!TOUCHED && !$('#modal').classList.contains('open')) TABS[TAB]();
+      else toast('새 내용이 들어왔어요. 탭을 다시 누르면 보여요.');
+    }, function () {});
+    return Promise.resolve(JSON.parse(hit.s));
+  }
+  return sameTab(fetchRead(key, action, p).then(JSON.parse), action);
 }
 function copy(text) {
   if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).catch(function () { fallbackCopy(text); });
@@ -475,15 +548,17 @@ function go(tab) {
   if (tab !== 'docs' || TAB === 'docs') DOC_ED = null;
   if (HXE && HXE.dirty && !confirm('저장하지 않은 한글 문서가 있어요. 나갈까요?')) return;
   if (tab !== 'snu' || TAB === 'snu') HXE = null;
-  TAB = tab;
+  TAB = tab; TOUCHED = false;
   drawNav();
   $('#main').innerHTML = '<div class="loading">불러오는 중…</div>';
-  TABS[tab]();
+  if ((!BOOT || BOOT._old) && tab !== 'dash') bootReady().then(function () { if (TAB === tab) TABS[tab](); });
+  else TABS[tab]();
   window.scrollTo(0, 0);
 }
 
-function refreshBoot() {
-  return run('boot').then(function (b) {
+function refreshBoot() { return run('boot').then(setBoot); }
+function setBoot(b) {
+  (function () {
     BOOT = b;
     $('#who').textContent = b.email;
     $('#ssLink').href = b.ssUrl; $('#siteLink').href = b.site || '#';
@@ -491,8 +566,8 @@ function refreshBoot() {
     var bp = (b.board || {});
     CNT.reqs = b.pending; CNT.check = b.issues; CNT.outbox = b.outbox || 0; CNT.mats = b.materialsPending || 0; CNT.kakao = b.kakao || 0; CNT.board = (bp.qna || 0) + (bp.refund || 0);
     drawNav();
-    return b;
-  });
+  })();
+  return b;
 }
 
 // ───── 공통 표 편집 ─────
@@ -1369,8 +1444,9 @@ function renderBoard() {
 
 // ══════════ 오늘: 지금 할 일 ══════════
 function renderDash() {
-  Promise.all([refreshBoot(), run('ops').catch(function () { return { empty: true }; })]).then(function (res) {
-    var b = res[0], o = res[1], today = kstToday(), todo = [];
+  run('dash').then(function (b) {
+    setBoot(b);
+    var o = b.ops || { empty: true }, today = kstToday(), todo = [];
     var bd = b.board || {};
     function add(n, title, sub, tab, btn, warn) { if (n) todo.push({ n: n, title: title, sub: sub, tab: tab, btn: btn, warn: warn }); }
     add(bd.refund, '환불 요청 ' + bd.refund + '건', '단계를 바꾸면 안내 메일이 대기함에 쌓여요', 'board', '환불 처리하기', true);
@@ -2629,7 +2705,8 @@ function renderCoord() {
 TABS.coord = renderCoord;
 GROUPS[0].tabs.splice(3, 0, ['coord', '강사 일정 조율']);
 
-refreshBoot().then(function () { go('dash'); });
+go('dash');
+prefetch();
 </script>
 </body>
 </html>
