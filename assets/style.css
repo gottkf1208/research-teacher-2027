@@ -890,3 +890,12 @@ h3.sec::before { background: var(--pink); }
   .util .pill.pill-kakao, .util .pill.pill-teacher { padding: 3px 9px; margin-left: 6px; }
   .pill-kakao .k-more { display: none; }
 }
+
+.poster-sec { margin-top: 44px; }
+.posters { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; max-width: 1040px; }
+.posters figure { margin: 0; }
+.posters figure > a { display: block; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: #fff; }
+.posters img { display: block; width: 100%; height: auto; }
+.posters figcaption { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 4px 0; font-size: 14.5px; }
+.posters figcaption span { display: flex; gap: 14px; flex: none; } .posters figcaption span a { color: var(--blue); font-weight: 700; font-size: 13.5px; }
+@media (max-width: 720px) { .posters { grid-template-columns: 1fr; } }

@@ -246,6 +246,7 @@
         tile('#/faq', 'xi-help-o', '자주 묻는 질문', '먼저 찾아보기') +
         '</div><aside class="next">' + next + '</aside></div>' +
         '<section class="hcard"><header><h3><i class="xi-calendar-check"></i>강의 시간표</h3><a href="#/schedule">크게 보기<i class="xi-angle-right-min"></i></a></header><div class="hcard-b" id="homeTT"></div></section>' +
+        '<section class="poster-sec">' + posterHtml() + '</section>' +
         '<div class="home-grid"><section><div class="sec-row"><h3 class="sec">공지사항</h3><a class="more" href="#/notice">더보기 <i class="xi-plus"></i></a></div>' +
         (notices.length ? '<ul class="nlist">' + notices.map(function (n) {
           var m = String(n.date || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
@@ -266,6 +267,14 @@
   function quick(href, icon, title, desc) { return '<a href="' + href + '"><i class="' + icon + '"></i><b>' + esc(title) + '</b><span>' + esc(desc) + '</span></a>'; }
 
   // ───────── 연수 안내 ─────────
+  // 홍보 포스터 2장: 화면에는 1400px, 누르면 원본 크기
+  function posterHtml() {
+    var one = function (n, cap) {
+      return '<figure><a href="assets/poster/poster' + n + '_full.jpg" target="_blank" rel="noopener"><img src="assets/poster/poster' + n + '.jpg" alt="' + cap + '" width="1400" height="1978" loading="lazy"></a>' +
+        '<figcaption><b>' + cap + '</b><span><a href="assets/poster/poster' + n + '_full.jpg" target="_blank" rel="noopener">크게 보기</a><a href="assets/poster/poster' + n + '_full.jpg" download="2027_연구하는교사되기_포스터' + n + '.jpg">내려받기</a></span></figcaption></figure>';
+    };
+    return '<h3 class="sec">홍보 포스터</h3><div class="posters">' + one(1, '연수 안내 · 강사진') + one(2, '2026 수강생 찐 후기') + '</div>';
+  }
   function renderGuide(v) {
     var s = C.site;
     v.innerHTML = '<div class="narrow"><h3 class="sec">연수 개요</h3><table class="info-table">' +
@@ -282,7 +291,7 @@
       row('연수원 처리', '신청 접수, 이수증 발급, 나이스 등재는 교육연수원에서 처리해요.') +
       row('이 사이트', '현금영수증 번호와 이수정보는 셀프 서비스에서 입력해요.') +
       row('협조 공문', '소속 학교 수강 협조 공문은 발급하지 않아요.') +
-      '</table></div>';
+      '</table></div><div class="poster-sec">' + posterHtml() + '</div>';
   }
   function infoDue() {
     if (C.deadlines.info) return C.deadlines.info;
@@ -328,6 +337,8 @@
     var n = 0, total = 0, people = [], seen = {};
     var bare = function (s) { return String(s || '').replace(/\s*(교수님|선생님)\s*$/, '').replace(/\s/g, ''); };
     var PI = {}; (C.people || []).forEach(function (p) { PI[p.name] = p; });
+    var FB = { '박성춘': { img: 'assets/people/park.jpg', org: '전 서울대학교 교수 · ㈜키인컨설팅 대표', bio: '2023 교육부 장관 표창' }, '이대형': { img: 'assets/people/lee.jpg' } };   // 아직 내지 않은 자료는 포스터에 실린 것으로
+    Object.keys(FB).forEach(function (k) { var p = PI[k] = PI[k] || { name: k }; if (!p.photo) p.img = FB[k].img; if (!p.org && FB[k].org) p.org = FB[k].org; if (!p.bio && !p.awards && FB[k].bio) p.bio = FB[k].bio; });
     var shortOrg = function (o) { return String(o || '').trim().split(/\s+/).pop(); };
     var cards = days.map(function (d, i) {
       d.rows.sort(function (x, y) { return hm(x.start) - hm(y.start); });
@@ -364,7 +375,7 @@
           var p = PI[bare(q.name)] || {}, lines = function (s) { return String(s || '').split(/\n+/).map(function (x) { return x.replace(/^[\s·•\-–*]+/, '').trim(); }).filter(String); };
           var bio = lines(p.bio), aw = lines(p.awards), main = bio.length ? bio : aw, more = bio.length ? aw.filter(function (x) { return bio.indexOf(x) < 0; }) : [];
           var ul = function (a) { return '<ul>' + a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'; };
-          return '<li><div class="pp-top"><span class="pp-ph"' + (p.photo ? ' data-ph="' + esc(p.name) + '"' : '') + '><i class="' + (/외 강사진/.test(q.name) ? 'xi-users' : 'xi-user-o') + '"></i></span><div><b>' + esc(q.name) + '</b>' + ((p.org || q.org) ? '<em>' + esc(p.org || q.org) + '</em>' : '') + '<span>' + q.titles.map(esc).join('<br>') + '</span></div></div>' +
+          return '<li><div class="pp-top"><span class="pp-ph"' + (p.photo ? ' data-ph="' + esc(p.name) + '"' : '') + '>' + (p.img && !/외 강사진/.test(q.name) ? '<img src="' + p.img + '" alt="">' : '<i class="' + (/외 강사진/.test(q.name) ? 'xi-users' : 'xi-user-o') + '"></i>') + '</span><div><b>' + esc(q.name) + '</b>' + ((p.org || q.org) ? '<em>' + esc(p.org || q.org) + '</em>' : '') + '<span>' + q.titles.map(esc).join('<br>') + '</span></div></div>' +
             (p.degree || main.length ? '<div class="pp-bio">' + (p.degree ? '<p>' + esc(p.degree) + '</p>' : '') + (main.length ? ul(main) : '') + (more.length ? '<details><summary>연구·입상 경력 더 보기</summary>' + ul(more) + '</details>' : '') + '</div>' : '') + '</li>';
         }).join('') + '</ul>' : '')) +
       '<p class="note" style="margin-top:20px">강사와 강의 순서는 사정에 따라 일부 바뀔 수 있어요. 바뀌면 이 화면에 가장 먼저 반영돼요. 강의 사이 쉬는 시간은 확정되면 안내할게요.</p>';
