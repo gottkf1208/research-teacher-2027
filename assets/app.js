@@ -396,8 +396,9 @@
           var p = PI[bare(q.name)] || {}, lines = function (s) { return String(s || '').split(/\n+/).map(function (x) { return x.replace(/^[\s·•\-–*]+/, '').trim(); }).filter(String); };
           var bio = lines(p.bio), aw = lines(p.awards), main = bio.length ? bio : aw, more = bio.length ? aw.filter(function (x) { return bio.indexOf(x) < 0; }) : [];
           var ul = function (a) { return '<ul>' + a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'; };
-          return '<li><div class="pp-top"><span class="pp-ph"' + (p.photo ? ' data-ph="' + esc(p.name) + '"' : '') + '>' + (p.img && !/외 강사진/.test(q.name) ? '<img src="' + p.img + '" alt="">' : '<i class="' + (/외 강사진/.test(q.name) ? 'xi-users' : 'xi-user-o') + '"></i>') + '</span><div><b>' + esc(q.name) + '</b>' + ((p.org || q.org) ? '<em>' + esc(p.org || q.org) + '</em>' : '') + '<span>' + q.titles.map(esc).join('<br>') + '</span></div></div>' +
-            (p.degree || main.length ? '<div class="pp-bio">' + (p.degree ? '<p>' + esc(p.degree) + '</p>' : '') + (main.length ? ul(main) : '') + (more.length ? '<details><summary>연구·입상 경력 더 보기</summary>' + ul(more) + '</details>' : '') + '</div>' : '') + '</li>';
+          var has = p.degree || main.length || more.length;
+          return '<li>' + (has ? '<details><summary>' : '') + '<div class="pp-top"><span class="pp-ph"' + (p.photo ? ' data-ph="' + esc(p.name) + '"' : '') + '>' + (p.img && !/외 강사진/.test(q.name) ? '<img src="' + p.img + '" alt="">' : '<i class="' + (/외 강사진/.test(q.name) ? 'xi-users' : 'xi-user-o') + '"></i>') + '</span><div><b>' + esc(q.name) + '</b>' + ((p.org || q.org) ? '<em>' + esc(p.org || q.org) + '</em>' : '') + '<span>' + q.titles.map(esc).join('<br>') + '</span></div></div>' +
+            (has ? '<span class="pp-more"><i class="pp-closed">약력·경력 보기</i><i class="pp-open">접기</i></span></summary><div class="pp-bio">' + (p.degree ? '<p>' + esc(p.degree) + '</p>' : '') + (main.length ? ul(main) : '') + (more.length ? ul(more) : '') + '</div></details>' : '') + '</li>';
         }).join('') + '</ul>' : '')) +
       '<p class="note" style="margin-top:20px">강사와 강의 순서는 사정에 따라 일부 바뀔 수 있어요. 바뀌면 이 화면에 가장 먼저 반영돼요. 강의 사이 쉬는 시간은 확정되면 안내할게요.</p>';
     $$('.tt-tabs button', v).forEach(function (b) { b.onclick = function () { curTerm = b.dataset.t; renderSchedule(v, brief); }; });
