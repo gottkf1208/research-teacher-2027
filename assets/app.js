@@ -289,10 +289,11 @@
   // 홍보 포스터 2장: 화면에는 1400px, 누르면 원본 크기
   function posterHtml() {
     var one = function (n, cap) {
-      return '<figure><a href="assets/poster/poster' + n + '_full.jpg?p=2" target="_blank" rel="noopener"><img src="assets/poster/poster' + n + '.jpg?p=2" alt="' + cap + '" width="1400" height="1978" loading="lazy"></a>' +
-        '<figcaption><b>' + cap + '</b><span><a href="assets/poster/poster' + n + '_full.jpg?p=2" target="_blank" rel="noopener">크게 보기</a><a href="assets/poster/poster' + n + '_full.jpg?p=2" download="2027_연구하는교사되기_포스터' + n + '.jpg">내려받기</a></span></figcaption></figure>';
+      var version = n === 1 ? '?p=20261210' : '?p=2';
+      return '<figure><a href="assets/poster/poster' + n + '_full.jpg' + version + '" target="_blank" rel="noopener"><img src="assets/poster/poster' + n + '.jpg' + version + '" alt="' + cap + (n === 1 ? ' · 1기 12.14.~12.18., 2기 12.21.~12.25., 입금 마감 12.31.' : '') + '" width="1400" height="' + (n === 1 ? 1979 : 1978) + '" loading="lazy"></a>' +
+        '<figcaption><b>' + cap + '</b><span><a href="assets/poster/poster' + n + '_full.jpg' + version + '" target="_blank" rel="noopener">크게 보기</a><a href="assets/poster/poster' + n + '_full.jpg' + version + '" download="2027_연구하는교사되기_포스터' + n + '.jpg">내려받기</a></span></figcaption></figure>';
     };
-    return '<h3 class="sec">홍보 포스터</h3><div class="posters">' + one(1, '연수 안내 · 강사진') + one(2, '2026 수강생 찐 후기') + '</div><p style="margin-top:10px;font-size:14px"><a href="assets/poster/2027_research_teacher_poster.pdf" download="2027_연구하는교사되기_홍보포스터.pdf">포스터 2장을 PDF 한 파일로 받기</a></p>';
+    return '<h3 class="sec">홍보 포스터</h3><div class="posters">' + one(1, '연수 안내 · 강사진') + one(2, '2026 수강생 찐 후기') + '</div><p style="margin-top:10px;font-size:14px"><a href="assets/poster/2027_research_teacher_poster.pdf?p=20261210" download="2027_연구하는교사되기_홍보포스터.pdf">포스터 2장을 PDF 한 파일로 받기</a></p>';
   }
   function renderGuide(v) {
     var s = C.site;
