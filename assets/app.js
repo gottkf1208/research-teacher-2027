@@ -763,8 +763,9 @@
         '<div class="status-row"><div>오픈채팅방</div><div>' + (open ? (L.kakao ? '<a class="btn line" style="height:40px;padding:0 18px" href="' + esc(L.kakao) + '" target="_blank" rel="noopener"><i class="xi-kakaotalk"></i>' + esc(a.term) + ' 오픈채팅 들어가기</a>' : '<span class="note">오픈채팅방 주소는 준비되는 대로 여기에 올라와요.</span>') : lock) + '</div></div>' +
         '<div class="status-row"><div>연수자료 · 출석</div><div>' + (open ? '<a class="btn line" style="height:40px;padding:0 18px" href="#/materials">연수자료 보기</a> <a class="btn line" style="height:40px;padding:0 18px" href="#/attend">출석체크</a>' : lock) + '</div></div>' : '') +
       '<div class="status-row"><div>연수비 납입증명서</div><div>' + (r.certificate ? '<button class="btn line" style="height:40px;padding:0 18px" id="certBtn"><i class="xi-print"></i>증명서 보기 · PDF 저장</button>' : '<span class="note"><i class="xi-lock-o"></i> 입금 확인 후 발급할 수 있어요.</span>') + '</div></div>' +
+      '<div class="status-row"><div>수강 신청(수강 예정) 확인서</div><div>' + (r.certificate ? '<button class="btn line" style="height:40px;padding:0 18px" id="enrollBtn"><i class="xi-print"></i>확인서 보기 · PDF 저장</button> <span class="note">이수증은 연수가 끝난 뒤 연수원에서 발급해요.</span>' : '<span class="note"><i class="xi-lock-o"></i> 입금 확인 후 발급할 수 있어요.</span>') + '</div></div>' +
       '</div><div id="certOut"></div></div>';
-    if (r.certificate) $('#certBtn').onclick = function () { showCert($('#certOut'), r.certificate); };
+    if (r.certificate) { $('#certBtn').onclick = function () { showCert($('#certOut'), r.certificate); }; $('#enrollBtn').onclick = function () { showCert($('#certOut'), r.certificate, true); }; }
   }
 
   // 연수비 납입증명서: 작년 실제 서식(A4 794×1123) 그대로. 운영자 페이지에도 같은 함수가 있다
@@ -797,6 +798,42 @@
       (c.logo ? '<img src="' + esc(c.logo) + '" alt="" style="position:absolute;left:228.2px;top:888px;width:336.9px;height:111.2px">' : '') +
       '</div>';
   }
+  // 수강 신청(수강 예정) 확인서: 납입증명서와 같은 서식 결. 신청·납입 사실과 수강 예정만 적는다(이수 여부는 연수원 소관)
+  function enrollSheet(c) {
+    var G = "font-family:'Nanum Gothic','Malgun Gothic',sans-serif;color:#000;", M = "font-family:'Nanum Myeongjo','Batang',serif;font-weight:700;color:#000;";
+    var T = function (l, t, fs, txt, st) { return '<div style="position:absolute;left:' + l + 'px;top:' + t + 'px;font-size:' + fs + 'px;line-height:1;white-space:nowrap;' + (st || G) + '">' + txt + '</div>'; };
+    var X = [117, 210.5, 397, 490, 677], Y = [481.5, 514, 546, 578, 624.5, 671.5];
+    var cell = function (a, b, r, txt) { return '<div style="position:absolute;left:' + X[a] + 'px;width:' + (X[b] - X[a]) + 'px;top:' + Y[r] + 'px;height:' + (Y[r + 1] - Y[r]) + 'px;display:flex;align-items:center;justify-content:center;font-size:13.3px;white-space:nowrap;' + G + '">' + txt + '</div>'; };
+    var hl = function (y) { return '<div style="position:absolute;left:' + X[0] + 'px;width:' + (X[4] - X[0]) + 'px;top:' + (y - 0.5) + 'px;height:1px;background:#9a9a9a"></div>'; };
+    var vl = function (x, r0) { return '<div style="position:absolute;left:' + (x - 0.5) + 'px;width:1px;top:' + Y[r0] + 'px;height:' + (Y[5] - Y[r0]) + 'px;background:#9a9a9a"></div>'; };
+    var C2 = function (t, txt, fs, st) { return '<div style="position:absolute;left:0;width:794px;top:' + t + 'px;text-align:center;font-size:' + fs + 'px;line-height:1;white-space:nowrap;' + st + '">' + txt + '</div>'; };
+    var b = String(c.birth || '').replace(/\D/g, ''), per = String(c.period || '').split('~');
+    var dot = function (v) { return String(v || '').trim().replace(/-/g, '.'); };
+    var year = (per[0] || '').trim().slice(0, 4), course = String(c.course || '').replace(/\s*\d{4}년?\s*/, ' ').trim();
+    var d = String(c.issuedAt || '').match(/(\d{4})-(\d{2})-(\d{2})/) || ['', '', '', ''];
+    return '<div class="cert-sheet" style="position:relative;width:794px;height:1123px;background:#fff;overflow:hidden;text-align:left">' +
+      T(113.4, 132, 14.7, '제 ' + esc(c.no) + '호', G + 'letter-spacing:.38px;word-spacing:3px') +
+      C2(213, '수 강 신 청 확 인 서', 34.7, 'letter-spacing:7px;text-indent:7px;' + M) +
+      C2(263, '(수강 예정 확인)', 17.3, 'letter-spacing:2px;text-indent:2px;' + M) +
+      T(113.4, 343.5, 14.7, '성&emsp;&emsp;명 :') + T(191.4, 343.5, 14.7, esc(c.name)) +
+      T(113.4, 367, 14.7, '생년월일 :') + T(191.4, 367, 14.7, b.length === 8 ? b.slice(2, 4) + '.' + b.slice(4, 6) + '.' + b.slice(6) : '') +
+      T(113.4, 454, 14.7, '연수내용', G + 'letter-spacing:2.4px') +
+      '<div style="position:absolute;left:' + (X[0] - 1) + 'px;top:' + (Y[0] - 1) + 'px;width:' + (X[4] - X[0] + 2) + 'px;height:' + (Y[5] - Y[0] + 2) + 'px;border:2px solid #000;box-sizing:border-box"></div>' +
+      hl(Y[1]) + hl(Y[2]) + hl(Y[3]) + hl(Y[4]) + vl(X[1], 0) + vl(X[2], 3) + vl(X[3], 3) +
+      cell(0, 1, 0, '연수과정') + cell(1, 4, 0, esc((year ? year + '년 ' : '') + course + ' (' + c.term + ')')) +
+      cell(0, 1, 1, '연수기간') + cell(1, 4, 1, esc(per[0] ? dot(per[0]) + '.-' + dot(per[1] || per[0]) + '.' : '') + ' (3일, 매일 13:00~18:00)') +
+      cell(0, 1, 2, '연수시간') + cell(1, 4, 2, '15시간 (실시간 원격연수, Zoom)') +
+      cell(0, 1, 3, '연수종별') + cell(1, 2, 3, esc(c.kind || '')) + cell(2, 3, 3, '연수비') + cell(3, 4, 3, Number(c.amount || 0).toLocaleString('ko-KR') + '원 (납입 완료)') +
+      cell(0, 1, 4, '용 도') + cell(1, 2, 4, '수강 신청 확인') + cell(2, 3, 4, '발급담당자') + cell(3, 4, 4, esc(c.issuerName || '') + ' (인)') +
+      (c.seal ? '<img src="' + esc(c.seal) + '" alt="" style="position:absolute;left:588.6px;top:629.6px;width:34.5px;height:35.3px">' : '') +
+      C2(700, '위 사람은 위 연수 과정에 수강을 신청하고 연수비를 납입하였으며,', 16, 'letter-spacing:1px;' + M) +
+      C2(727, '위 기간에 수강할 예정임을 확인합니다.', 16, 'letter-spacing:1px;' + M) +
+      T(304.5, 800.5, 14.7, d[1] + '년') + T(389.4, 800.5, 14.7, (+d[2] || '') + '월') + T(457.4, 800.5, 14.7, (+d[3] || '') + '일') +
+      (c.logo ? '<img src="' + esc(c.logo) + '" alt="" style="position:absolute;left:228.2px;top:888px;width:336.9px;height:111.2px">' : '') +
+      C2(1030, '※ 이 확인서는 수강 신청과 연수비 납입 사실을 확인하는 문서입니다.', 11.5, G + 'color:#444;') +
+      C2(1048, '연수 이수 여부 확인과 이수증 발급은 연수가 끝난 뒤 서울대학교 사범대학 교육연수원에서 합니다.', 11.5, G + 'color:#444;') +
+      '</div>';
+  }
   function certFonts() {
     var id = 'certFonts';
     if (!document.getElementById(id)) { var l = document.createElement('link'); l.id = id; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700&family=Nanum+Myeongjo:wght@700&display=swap'; l.ready = new Promise(function (ok) { l.onload = l.onerror = ok; }); document.head.appendChild(l); }
@@ -804,26 +841,28 @@
   }
   function loadJs(src) { return new Promise(function (ok, no) { if (document.querySelector('script[src="' + src + '"]')) return ok(); var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
   // 서식 여러 장을 A4 PDF 한 파일로 내려받는다(화면 그대로 그려서 넣으므로 서식이 틀어지지 않는다)
-  function certPdf(list, fileName) {
+  function certPdf(list, fileName, sheet) {
+    sheet = sheet || certSheet;
     return Promise.all([loadJs('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'), loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'), certFonts()]).then(function () {
       var box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px'; document.body.appendChild(box);
       var pdf = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' }), chain = Promise.resolve();
       list.forEach(function (c, i) {
-        chain = chain.then(function () { box.innerHTML = certSheet(c); return Promise.all([].map.call(box.querySelectorAll('img'), function (im) { return im.decode ? im.decode().catch(function () {}) : 0; })); })
+        chain = chain.then(function () { box.innerHTML = sheet(c); return Promise.all([].map.call(box.querySelectorAll('img'), function (im) { return im.decode ? im.decode().catch(function () {}) : 0; })); })
           .then(function () { return window.html2canvas(box.firstChild, { scale: 2, backgroundColor: '#fff', logging: false }); })
           .then(function (cv) { if (i) pdf.addPage(); pdf.addImage(cv.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 595.28, 841.89); });
       });
       return chain.then(function () { box.remove(); pdf.save(fileName + '.pdf'); });
     });
   }
-  function showCert(out, c) {
+  function showCert(out, c, enroll) {
+    var sheet = enroll ? enrollSheet : certSheet, fname = enroll ? '수강신청확인서_' : '연수비납입증명서_';
     certFonts();
-    out.innerHTML = '<div class="cert-view"><div class="cert-fit">' + certSheet(c) + '</div></div>' +
+    out.innerHTML = '<div class="cert-view"><div class="cert-fit">' + sheet(c) + '</div></div>' +
       '<div class="btns cert-btns"><button class="btn" id="certPdf"><i class="xi-download"></i>PDF 저장</button><button class="btn line" onclick="window.print()"><i class="xi-print"></i>인쇄</button></div>';
     var fit = out.querySelector('.cert-fit'), sh = fit.firstChild;
     var size = function () { var k = Math.min(1, fit.parentNode.clientWidth / 794); sh.style.transform = 'scale(' + k + ')'; sh.style.transformOrigin = '0 0'; fit.style.width = 794 * k + 'px'; fit.style.height = 1123 * k + 'px'; };
     size(); window.addEventListener('resize', size);
-    $('#certPdf').onclick = function () { var bt = this, t = bt.innerHTML; bt.disabled = true; bt.textContent = 'PDF 만드는 중…'; certPdf([c], '연수비납입증명서_' + c.name).catch(function () { out.querySelector('.cert-btns').insertAdjacentHTML('afterend', '<p class="note" style="text-align:center">PDF를 만들지 못했어요. [인쇄]를 눌러 PDF로 저장해 주세요.</p>'); }).then(function () { bt.disabled = false; bt.innerHTML = t; }); };
+    $('#certPdf').onclick = function () { var bt = this, t = bt.innerHTML; bt.disabled = true; bt.textContent = 'PDF 만드는 중…'; certPdf([c], fname + c.name, sheet).catch(function () { out.querySelector('.cert-btns').insertAdjacentHTML('afterend', '<p class="note" style="text-align:center">PDF를 만들지 못했어요. [인쇄]를 눌러 PDF로 저장해 주세요.</p>'); }).then(function () { bt.disabled = false; bt.innerHTML = t; }); };
     out.scrollIntoView({ behavior: 'smooth' });
   }
 
@@ -1105,6 +1144,7 @@
           { cat: '신청·변경', q: '기수를 바꾸고 싶어요.', a: '2027년에는 기수 변경을 받지 않아요. 신청한 기수 그대로 참여해 주세요. 참여가 어려우면 Q&A·환불 > 환불 요청에 사유와 함께 취소를 접수해 주세요.' },
           { cat: '신청·변경', q: '수강을 취소하고 환불받고 싶어요.', a: 'Q&A·환불 > 환불 요청에 사유를 적어 접수해 주세요. 연수 시작 전날까지 요청하면 전액 환불돼요.' },
           { cat: '영수증·증빙', q: '현금영수증 번호를 잘못 넣었어요.', a: '셀프 신청 > 현금영수증 수정으로 올바른 번호를 접수해 주세요.' },
+          { cat: '영수증·증빙', q: '이수(예정) 증명서나 수강 확인서를 받을 수 있나요?', a: '내 현황 조회에서 입금이 확인된 분은 수강 신청(수강 예정) 확인서를 바로 인쇄하거나 PDF로 저장할 수 있어요. 이수 여부 확인과 이수증은 연수가 끝난 뒤 서울대학교 사범대학 교육연수원에서 발급해요.' },
           { cat: '영수증·증빙', q: '연수비 납입증명서가 필요해요.', a: '내 현황 조회에서 입금이 확인된 분은 납입증명서를 바로 인쇄하거나 PDF로 저장할 수 있어요.' },
           { cat: '이수', q: '이수 기준이 어떻게 되나요?', a: '총 15시간 중 12시간(80%) 이상 출석하면 이수돼요. Zoom 이름은 기수_성명_휴대폰 뒷 4자리(예: 1기_홍길동_1234)로 바꿔 주세요.' },
           { cat: '이수', q: '이수정보를 잘못 입력했어요.', a: '같은 이름과 휴대폰 번호로 이수정보를 다시 제출하면 최신 내용으로 바뀌어요. 메일을 따로 보내지 않으셔도 돼요.' },
