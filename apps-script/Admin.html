@@ -1649,14 +1649,16 @@ function enrollSheet(c) {
     cell(0, 1, 1, '연수기간') + cell(1, 4, 1, esc(per[0] ? dot(per[0]) + '.-' + dot(per[1] || per[0]) + '.' : '') + ' (3일, 매일 13:00~18:00)') +
     cell(0, 1, 2, '연수시간') + cell(1, 4, 2, '15시간 (실시간 원격연수, Zoom)') +
     cell(0, 1, 3, '연수종별') + cell(1, 2, 3, esc(c.kind || '')) + cell(2, 3, 3, '연수비') + cell(3, 4, 3, Number(c.amount || 0).toLocaleString('ko-KR') + '원 (납입 완료)') +
-    cell(0, 1, 4, '용 도') + cell(1, 2, 4, '수강 신청 확인') + cell(2, 3, 4, '발급담당자') + cell(3, 4, 4, esc(c.issuerName || '') + ' (인)') +
-    (c.seal ? '<img src="' + esc(c.seal) + '" alt="" style="position:absolute;left:588.6px;top:629.6px;width:34.5px;height:35.3px">' : '') +
+    cell(0, 1, 4, '용 도') + cell(1, 2, 4, '수강 신청 확인') + cell(2, 3, 4, '발급기관') + cell(3, 4, 4, '㈜키인컨설팅') +
     C2(700, '위 사람은 위 연수 과정에 수강을 신청하고 연수비를 납입하였으며,', 16, 'letter-spacing:1px;' + M) +
     C2(727, '위 기간에 수강할 예정임을 확인합니다.', 16, 'letter-spacing:1px;' + M) +
-    T(304.5, 800.5, 14.7, d[1] + '년') + T(389.4, 800.5, 14.7, (+d[2] || '') + '월') + T(457.4, 800.5, 14.7, (+d[3] || '') + '일') +
-    (c.logo ? '<img src="' + esc(c.logo) + '" alt="" style="position:absolute;left:228.2px;top:888px;width:336.9px;height:111.2px">' : '') +
-    C2(1030, '※ 이 확인서는 수강 신청과 연수비 납입 사실을 확인하는 문서입니다.', 11.5, G + 'color:#444;') +
-    C2(1048, '연수 이수 여부 확인과 이수증 발급은 연수가 끝난 뒤 서울대학교 사범대학 교육연수원에서 합니다.', 11.5, G + 'color:#444;') +
+    T(304.5, 790.5, 14.7, d[1] + '년') + T(389.4, 790.5, 14.7, (+d[2] || '') + '월') + T(457.4, 790.5, 14.7, (+d[3] || '') + '일') +
+    C2(868, '주식회사 키인컨설팅', 23, 'letter-spacing:2px;text-indent:2px;' + M) +
+    C2(912, '대표이사&ensp;' + esc(String(c.issuerName || '').split('').join(' ')) + '&emsp;&emsp;', 23, 'letter-spacing:2px;' + M) +
+    (c.seal ? '<img src="' + esc(c.seal) + '" alt="" style="position:absolute;left:474px;top:893px;width:72px;height:74px">' : '') +
+    (c.logo ? '<img src="' + esc(c.logo) + '" alt="" style="position:absolute;left:322px;top:972px;width:150px;height:49.5px;opacity:.9">' : '') +
+    C2(1050, '※ 이 확인서는 수강 신청과 연수비 납입 사실을 확인하는 문서입니다.', 11.5, G + 'color:#444;') +
+    C2(1068, '연수 이수 여부 확인과 이수증 발급은 연수가 끝난 뒤 서울대학교 사범대학 교육연수원에서 합니다.', 11.5, G + 'color:#444;') +
     '</div>';
 }
 function certPdf(list, fileName, sheet) {
