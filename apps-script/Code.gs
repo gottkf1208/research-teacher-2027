@@ -2008,7 +2008,7 @@ function makeTestAccount() {
 //  · 답하지 못한 질문이 새로 생기면 5분 안에 운영자 메일로 알린다(30분에 한 통, 질문 내용은 메일에 싣지 않는다)
 function kakaoLog_(p) {
   var c = cfConf_(); if (!c.url || !c.key) throw new Error('Cloudflare 연결 설정(CF_URL, CF_KEY)이 없어요.');
-  var out = cfCall_(c, '/kakao/log', { done: p.done || [], undo: !!p.undo });
+  var out = cfCall_(c, '/kakao/log', { done: p.done || [], undo: !!p.undo, reply: p.reply || null });
   try { CacheService.getScriptCache().put('kakaoOpen', String(out.open || 0), 120); } catch (e) {}
   out.channel = settings_()['카카오채널'] || '';
   return out;

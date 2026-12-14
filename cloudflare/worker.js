@@ -196,7 +196,8 @@ function kkAnswer(faq, q) {
   }
   const r = kkSearch(faq, q);
   if (!r.length) {
-    return { hit: '', s: 0, out: kkOut('이건 제가 정확히 모르는 질문이에요. 잘못 안내하면 안 되니까 운영팀에 전달해 둘게요.\n\n답이 꼭 필요한 일은 연수 사이트 Q&A 게시판에 남겨 주시면 운영팀이 직접 답해 드려요. (채팅창에는 이름·연락처를 적지 않으셔도 돼요)\n▶ Q&A 게시판: ' + SITE + '/#/qna', KK_CHIPS) };
+    // 챗봇하고만 나눈 대화는 채널 관리자센터에 채팅방이 생기지 않아 사람이 답할 수 없다. 직접 상담 버튼을 눌러야 방이 열린다
+    return { hit: '', s: 0, out: { version: '2.0', template: { outputs: [{ textCard: { description: '이건 제가 정확히 모르는 질문이에요. 잘못 안내하면 안 되니까 운영팀에 전달해 둘게요.\n\n아래 버튼을 누르고 한 번 더 남겨 주시면 햇살팀장님이 확인하고 직접 답해 드려요.', buttons: [{ label: '햇살팀장님께 직접 묻기', action: 'operator' }, { label: 'Q&A 게시판에 남기기', action: 'webLink', webLinkUrl: SITE + '/#/qna' }] } }], quickReplies: KK_CHIPS.slice(0, 5).map(kkChip) } } };
   }
   const top = r[0].f, links = [];
   KK_ROUTES.forEach(x => { if (links.length < 2 && x[0].test(top.a)) links.push('▶ ' + x[2] + ': ' + SITE + x[1]); });
@@ -211,6 +212,7 @@ function kkAnswer(faq, q) {
 async function kkTable(env) {
   if (mem.kk) return;
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS kakao (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, u TEXT NOT NULL, q TEXT NOT NULL, hit TEXT NOT NULL, s REAL NOT NULL, done INTEGER NOT NULL DEFAULT 0)').run();
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS kreply (u TEXT PRIMARY KEY, text TEXT NOT NULL, ts INTEGER NOT NULL, sent INTEGER NOT NULL DEFAULT 0)').run();
   mem.kk = 1;
 }
 async function kakao(req, env, ctx) {
@@ -218,9 +220,18 @@ async function kakao(req, env, ctx) {
   const ur = p.userRequest || {}, q = String(ur.utterance || '').replace(/\s+/g, ' ').trim().slice(0, 300);
   let faq = []; try { faq = JSON.parse(await content(env, ctx)).faq || []; } catch (e) {}
   const a = kkAnswer(faq, q);
+  const u = (ur.user && ur.user.id && env.KEY) ? (await hmac('kakao|' + ur.user.id, env.KEY)).slice(0, 6) : '';
+  // 운영자가 나중에 써 둔 답장이 있으면, 그분이 다시 말을 걸었을 때 맨 앞에 붙여 전한다(카카오는 먼저 보내는 길을 주지 않는다)
+  if (u) try {
+    await kkTable(env);
+    const r = await env.DB.prepare('SELECT text FROM kreply WHERE u = ? AND sent = 0').bind(u).first();
+    if (r && r.text) {
+      await env.DB.prepare('UPDATE kreply SET sent = ? WHERE u = ? AND sent = 0').bind(Date.now(), u).run();
+      a.out.template.outputs.unshift({ simpleText: { text: ('지난번 문의에 햇살팀장님이 남긴 답장이에요 : )\n\n' + r.text).slice(0, 1000) } });
+    }
+  } catch (e) {}
   if (q && a.hit !== '-') ctx.waitUntil((async () => {
     await kkTable(env);
-    const u = (ur.user && ur.user.id && env.KEY) ? (await hmac('kakao|' + ur.user.id, env.KEY)).slice(0, 6) : '';
     await env.DB.prepare('INSERT INTO kakao (ts, u, q, hit, s) VALUES (?, ?, ?, ?, ?)').bind(Date.now(), u, q, a.hit, a.s).run();
     await env.DB.prepare('DELETE FROM kakao WHERE id <= (SELECT MAX(id) FROM kakao) - 3000').run();
   })().catch(() => {}));
@@ -231,9 +242,16 @@ async function kakaoLog(env, p) {
   await kkTable(env);
   const ids = (p.done || []).map(Number).filter(Boolean);
   for (let i = 0; i < ids.length; i += 50) await env.DB.batch(ids.slice(i, i + 50).map(id => env.DB.prepare('UPDATE kakao SET done = ? WHERE id = ?').bind(p.undo ? 0 : 1, id)));
+  const rp = p.reply || null;
+  if (rp && /^[0-9a-f]{6}$/.test(String(rp.u || ''))) {
+    const text = String(rp.text || '').trim().slice(0, 900);
+    if (text) await env.DB.prepare('INSERT INTO kreply (u, text, ts, sent) VALUES (?, ?, ?, 0) ON CONFLICT(u) DO UPDATE SET text = excluded.text, ts = excluded.ts, sent = 0').bind(rp.u, text, Date.now()).run();
+    else await env.DB.prepare('DELETE FROM kreply WHERE u = ?').bind(rp.u).run();
+  }
+  const replies = await env.DB.prepare('SELECT u, text, ts, sent FROM kreply').all();
   const rows = await env.DB.prepare('SELECT id, ts, u, q, hit, s, done FROM kakao ORDER BY id DESC LIMIT 300').all();
   const n = await env.DB.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN hit = '' THEN 1 ELSE 0 END) AS miss, SUM(CASE WHEN hit = '' AND done = 0 THEN 1 ELSE 0 END) AS open, MAX(CASE WHEN hit = '' THEN id ELSE 0 END) AS lastMiss FROM kakao").first();
-  return { ok: true, rows: rows.results, total: n.total || 0, miss: n.miss || 0, open: n.open || 0, lastMiss: n.lastMiss || 0 };
+  return { ok: true, rows: rows.results, replies: replies.results, total: n.total || 0, miss: n.miss || 0, open: n.open || 0, lastMiss: n.lastMiss || 0 };
 }
 
 export default {
