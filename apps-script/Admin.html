@@ -1074,15 +1074,16 @@ function kkTime(ts) { var d = new Date(ts + 9 * 3600e3), z = function (n) { retu
 function renderKakao(p) {
   run('kakao', p || {}).then(function (t) {
     CNT.kakao = t.open || 0; drawNav();
-    var rows = t.rows || [], list = rows.filter(function (r) { return KK_UI.filter === 'all' || (!r.hit && !r.done); });
+    var rows = t.rows || [], list = rows.filter(function (r) { return KK_UI.filter === 'auto' ? !!r.hit : KK_UI.filter === 'done' ? (!r.hit && !!r.done) : (!r.hit && !r.done); });
+    var nAuto = Math.max(0, (t.total || 0) - (t.miss || 0)), nDone = Math.max(0, (t.miss || 0) - (t.open || 0));
     var chan = t.channel || 'https://center-pf.kakao.com/';
     var RP = {}, firstOf = {}; (t.replies || []).forEach(function (x) { RP[x.u] = x; });
     rows.forEach(function (r) { if (r.u && !(r.u in firstOf)) firstOf[r.u] = r.id; });   // 같은 분의 질문이 여러 개면 가장 최근 것에만 답장 칸을 둔다
-    $('#main').innerHTML = '<h2>카카오 채널</h2><p class="sub">채널로 온 질문은 쿼카 챗봇이 <b>FAQ 내용 그대로</b> 바로 답해요. FAQ에 없는 질문은 지어내지 않고 Q&A 게시판을 안내한 뒤 여기에 남겨요. <b>FAQ에 추가</b>하면 다음부터 자동으로 답해요.</p>' +
-      '<div class="toolbar"><div class="seg" id="kFil"><button data-f="miss" class="' + (KK_UI.filter === 'miss' ? 'on' : '') + '">답 못 한 질문 ' + (t.open || 0) + '</button><button data-f="all" class="' + (KK_UI.filter === 'all' ? 'on' : '') + '">전체 ' + (t.total || 0) + '</button></div><span class="grow"></span>' +
+    $('#main').innerHTML = '<h2>카카오 채널</h2><p class="sub">카카오 채널에서 쿼카 챗봇이 받은 말만 모여요. 사이트에 올라온 Q&A·환불 글은 <b>게시판</b> 탭에 따로 있어요. 챗봇이 답하지 못한 말은 <b>답할 질문</b>에 남고, 끝난 건은 <b>정리</b>를 누르면 <b>정리한 것</b>으로 옮겨져요.</p>' +
+      '<div class="toolbar"><div class="seg" id="kFil"><button data-f="miss" class="' + (KK_UI.filter === 'miss' ? 'on' : '') + '">답할 질문 ' + (t.open || 0) + '</button><button data-f="auto" class="' + (KK_UI.filter === 'auto' ? 'on' : '') + '">자동 답변 ' + nAuto + '</button><button data-f="done" class="' + (KK_UI.filter === 'done' ? 'on' : '') + '">정리한 것 ' + nDone + '</button></div><span class="grow"></span>' +
       '<a class="btn line sm" href="' + esc(chan) + '" target="_blank" rel="noopener">채널 관리자센터에서 직접 답하기</a></div>' +
       (list.length ? list.map(function (r) {
-        return '<div class="post" data-id="' + r.id + '"><div class="h">' + (r.hit ? '<span class="badge b-navy">자동 답변</span>' : r.done ? '<span class="badge b-gray">확인함</span>' : '<span class="badge b-red">답 못 함</span>') +
+        return '<div class="post" data-id="' + r.id + '"><div class="h">' + (r.hit ? '<span class="badge b-navy">자동 답변</span>' : r.done ? '<span class="badge b-gray">정리함</span>' : '<span class="badge b-red">답 못 함</span>') +
           '<span class="muted">' + kkTime(r.ts) + (r.u ? ' · 보낸 사람 ' + esc(r.u) : '') + '</span></div>' +
           '<div class="c" style="font-weight:800">' + esc(r.q) + '</div>' +
           (r.hit ? '<div class="muted" style="margin-top:6px">답한 FAQ: ' + esc(r.hit) + '</div>' : '') +
@@ -1090,11 +1091,13 @@ function renderKakao(p) {
             var mine = r.u && firstOf[r.u] === r.id, rp = mine ? RP[r.u] : null;
             return (rp ? '<div style="margin-top:10px;font-size:14px"><span class="badge ' + (rp.sent ? 'b-gray' : 'b-navy') + '">' + (rp.sent ? '답장 전달됨 ' + kkTime(rp.sent) : '답장 예약됨') + '</span> <span class="muted">' + (rp.sent ? '' : '이분이 채널에 다시 말을 걸면 바로 전해요') + '</span><div class="c" style="margin:6px 0 0">' + esc(rp.text) + '</div></div>' : '') +
               '<div class="toolbar" style="margin:10px 0 0">' + (mine ? '<button class="btn navy sm" data-reply>' + (rp ? '답장 고치기' : '답장 쓰기') + '</button>' : '') +
-              (r.hit ? '' : '<button class="btn line sm" data-faq>FAQ에 추가</button>' + (r.done ? '<button class="btn line sm" data-undo>다시 열기</button>' : '<button class="btn line sm" data-ok>확인함</button>')) + '</div>';
+              (r.hit ? '' : '<button class="btn line sm" data-faq>FAQ에 추가</button>' + (r.done ? '<button class="btn line sm" data-undo>다시 열기</button>' : '<button class="btn line sm" data-ok>정리</button>')) + '</div>';
           })() + '</div>';
-      }).join('') : '<div class="card empty">' + (KK_UI.filter === 'miss' ? '답하지 못한 질문이 없어요 : )' : '아직 들어온 질문이 없어요.') + '</div>') +
+      }).join('') : '<div class="card empty">' + (KK_UI.filter === 'miss' ? '답할 질문이 없어요 : )' : KK_UI.filter === 'done' ? '정리한 것이 없어요.' : '챗봇이 자동으로 답한 질문이 아직 없어요.') + '</div>') +
+      (KK_UI.filter === 'miss' && list.length > 1 ? '<div class="toolbar" style="margin:12px 0 0"><span class="grow"></span><button class="btn line sm" id="kAll">여기 보이는 ' + list.length + '건 모두 정리</button></div>' : '') +
       '<p class="muted" style="margin-top:16px">챗봇하고만 대화한 분은 채널 관리자센터에 채팅방이 생기지 않아서 먼저 메시지를 보낼 수 없어요. 그래서 <b>답장 쓰기</b>로 남겨 두면, 그분이 채널에 다시 말을 걸 때 챗봇이 맨 먼저 전해요. 챗봇이 모르는 질문에는 \'햇살팀장님께 직접 묻기\' 버튼이 같이 나가고, 그 버튼을 누른 분은 채널 관리자센터 채팅에 방이 생겨 바로 답할 수 있어요. 보낸 사람 표시는 같은 분의 질문을 묶어 보기 위한 임의 값이에요.</p>';
     $$('#kFil button').forEach(function (b) { b.onclick = function () { KK_UI.filter = b.dataset.f; renderKakao(); }; });
+    if ($('#kAll')) $('#kAll').onclick = function () { this.disabled = true; toast(list.length + '건을 정리한 것으로 옮겼어요. 되돌리려면 정리한 것에서 다시 열기를 눌러 주세요.', 5000); renderKakao({ done: list.map(function (r) { return r.id; }) }); };
     $$('#main .post').forEach(function (el) {
       var id = +el.dataset.id, r = rows.filter(function (x) { return x.id === id; })[0];
       if ($('[data-ok]', el)) $('[data-ok]', el).onclick = function () { renderKakao({ done: [id] }); };
