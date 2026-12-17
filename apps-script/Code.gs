@@ -1797,8 +1797,10 @@ function report_() {
 //  · Cloudflare가 받아 적은 출석 줄은 1분마다, 그리고 출석 시트를 읽기 직전에 가져와 '출석' 시트에 옮긴다
 //  · 주소와 열쇠는 스크립트 속성 CF_URL, CF_KEY에만 둔다
 function cfConf_() { var p = PropertiesService.getScriptProperties(); return { url: p.getProperty('CF_URL'), key: p.getProperty('CF_KEY') }; }
+var CFH_ = {};   // 한 번 실행하는 동안 같은 사람의 해시를 다시 계산하지 않는다
 function cfHash_(text, key) {
-  return Utilities.computeHmacSha256Signature(text, key, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('').slice(0, 32);
+  var m = CFH_[text]; if (m) return m;
+  return (CFH_[text] = Utilities.computeHmacSha256Signature(text, key, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('').slice(0, 32));
 }
 function cfCall_(c, path, payload) {
   var r = UrlFetchApp.fetch(c.url + path, { method: 'post', contentType: 'application/json', headers: { 'X-Key': c.key }, payload: JSON.stringify(payload), muteHttpExceptions: true });
@@ -1925,7 +1927,7 @@ function cfInfoCtx_(c) {
 }
 function infoApply_(list) {
   if (!list.length) return 0;
-  var sh = sheet_('이수정보'), data = sh.getDataRange().getValues(), at = {}, who = {}, add = [], addAt = {};
+  var sh = sheet_('이수정보'), data = sh.getDataRange().getValues(), at = {}, who = {}, add = [], addAt = {}, up = {}, upN = 0;
   for (var i = 1; i < data.length; i++) { var k0 = clean_(data[i][2]) + '|' + normPhone_(data[i][4]); if (!at[k0]) at[k0] = { row: i + 1, count: Number(data[i][10] || 0) }; }
   rows_('신청자').forEach(function (r) {
     var k1 = clean_(r['성명']).replace(/\s/g, '') + '|' + normPhone_(r['연락처']);
@@ -1935,10 +1937,21 @@ function infoApply_(list) {
     var key = x.name + '|' + x.phone, ap = who[key] || null, old = at[key];
     var term = ap ? clean_(ap['기수']) : x.term;
     var mk = function (count) { return [new Date(x.at), term, x.name, "'" + x.birth, "'" + x.phone, x.sido, x.school, "'" + x.neis, x.email, ap ? 'O' : '명단없음', count]; };
-    if (old) { old.count++; var v = mk(old.count); sh.getRange(old.row, 1, 1, v.length).setValues([v]); }
+    if (old) { old.count++; if (!up[old.row]) upN++; up[old.row] = mk(old.count); }
     else if (addAt[key] !== undefined) { var c = Number(add[addAt[key]][10] || 0) + 1; add[addAt[key]] = mk(c); }
     else { addAt[key] = add.length; add.push(mk(0)); }
   });
+  var rowsUp = Object.keys(up).map(Number).sort(function (p, q) { return p - q; });
+  if (upN > 20) {
+    // 고칠 줄이 많으면 한 줄씩 쓰지 않고 그 구간을 한 번에 쓴다(안 바뀐 줄은 있던 값 그대로, 글자 칸은 글자로)
+    var txt = function (v) { if (v instanceof Date) v = Utilities.formatDate(v, 'Asia/Seoul', 'yyyy-MM-dd'); v = String(v === null || v === undefined ? '' : v); return v === '' ? '' : "'" + v; };
+    var lo = rowsUp[0], hi = rowsUp[rowsUp.length - 1], block = [];
+    for (var r = lo; r <= hi; r++) {
+      var d = data[r - 1];
+      block.push(up[r] || [d[0], d[1], d[2], txt(d[3]), txt(d[4]), d[5], d[6], txt(d[7]), d[8], d[9], d[10]]);
+    }
+    sh.getRange(lo, 1, block.length, 11).setValues(block);
+  } else rowsUp.forEach(function (r) { sh.getRange(r, 1, 1, 11).setValues([up[r]]); });
   if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, add[0].length).setValues(add);
   return list.length;
 }
