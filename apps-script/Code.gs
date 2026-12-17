@@ -1923,7 +1923,14 @@ function cfInfoCtx_(c) {
     var name = clean_(r['성명']), ph = normPhone_(r['휴대폰']);
     if (name && ph) had[cfHash_(name + '|' + ph, c.key)] = 1;
   });
-  return { re: s['나이스번호형식'] || '^[A-Za-z0-9]{5,15}$', close: close, all: all, had: had, sido: SIDO, alias: SIDO_ALIAS };
+  // 게시판 글·환불 요청·셀프신청도 Cloudflare가 먼저 받는다: 마감, 환불 사유 목록, 지금까지 매긴 글번호
+  var reqClose = 0, rd = toDate_(s['셀프신청마감']), seq = { Q: 0, F: 0 };
+  if (rd) { rd = new Date(rd.getTime()); rd.setHours(23, 59, 59); reqClose = rd.getTime(); }
+  rows_('게시판').forEach(function (r) {
+    var k = r['게시판'] === '환불요청' ? 'F' : 'Q', m = /^[QF](\d+)$/.exec(clean_(r['글번호']));
+    seq[k] = Math.max(seq[k] + 1, m && clean_(r['글번호'])[0] === k ? Number(m[1]) : 0);
+  });
+  return { re: s['나이스번호형식'] || '^[A-Za-z0-9]{5,15}$', close: close, all: all, had: had, sido: SIDO, alias: SIDO_ALIAS, reqClose: reqClose, reasons: REFUND_REASONS, seq: seq };
 }
 function infoApply_(list) {
   if (!list.length) return 0;
@@ -1991,6 +1998,62 @@ function cfInfoPull_() {
   if (Date.now() - t0 > 8000) console.log('cfInfoPull n=' + n + ' rounds=' + round + ' ' + JSON.stringify(T));   // 오래 걸린 때만 어디서 걸렸는지 남긴다
   return n;
 }
+// Cloudflare가 먼저 받아 둔 게시판 글·환불 요청·셀프신청을 가져와 시트에 옮겨 적는다(줄 모양은 boardWrite_, submitRequest_와 같다)
+function subApply_(list) {
+  if (!list.length) return 0;
+  var who = {}, seen = {}, board = [], req = [], mails = [];
+  rows_('신청자').forEach(function (r) {
+    var k1 = clean_(r['성명']).replace(/\s/g, '') + '|' + normPhone_(r['연락처']);
+    if (!who[k1]) who[k1] = r;
+  });
+  // 같은 줄을 두 번 옮기지 않게: 이미 시트에 있는 번호+휴대폰은 건너뛴다
+  sheet_('게시판').getDataRange().getValues().forEach(function (r) { seen['b|' + clean_(r[1]) + '|' + normPhone_(r[6])] = 1; });
+  sheet_('셀프신청').getDataRange().getValues().forEach(function (r) { seen['r|' + clean_(r[1]) + '|' + normPhone_(r[4])] = 1; });
+  list.forEach(function (x) {
+    var a = who[x.name.replace(/\s/g, '') + '|' + x.phone] || null, sk = (x.kind === 'request' ? 'r|' : 'b|') + x.no + '|' + x.phone;
+    if (seen[sk]) return;
+    seen[sk] = 1;
+    if (x.kind === 'request') {
+      req.push([new Date(x.ts), x.no, x.type, x.name, "'" + x.phone, a ? a['기수'] : clean_(x.fromTerm), '', clean_(x.receipt) ? "'" + clean_(x.receipt) : '', clean_(x.memo), '접수', a ? '' : '신청자 명단에서 찾지 못함', '']);
+    } else {
+      var term = a ? a['기수'] : clean_(x.term);
+      board.push([new Date(x.ts), x.no, x.board, x.title, x.content, x.name, "'" + x.phone, term, x.pub ? 'Y' : 'N', x.reason || '', '접수', '', '', a ? '' : '신청자 명단에서 찾지 못함', x.email || '']);
+      if (x.board === '환불요청') mails.push({ no: x.no, name: x.name, phone: x.phone, email: x.email, reason: x.reason, term: term });
+    }
+  });
+  [['게시판', board], ['셀프신청', req]].forEach(function (y) {
+    if (!y[1].length) return;
+    var sh = sheet_(y[0]); sh.getRange(sh.getLastRow() + 1, 1, y[1].length, y[1][0].length).setValues(y[1]);
+  });
+  mails.forEach(function (m) { queueBoardMail_('환불 접수', m); });
+  return board.length + req.length;
+}
+function cfSubPull_() {
+  var c = cfConf_(); if (!c.url || !c.key) return 0;
+  var p = PropertiesService.getScriptProperties(), n = 0;
+  for (var round = 0; round < 4; round++) {
+    var done = Number(p.getProperty('CF_SUB_DONE') || 0);
+    var rows = cfCall_(c, '/pullsub', { done: done }).rows || [];
+    if (!rows.length) break;
+    var list = [], bad = [];
+    rows.forEach(function (r) {
+      try { var x = JSON.parse(cfUnseal_(r.v, r.k, r.ts, c.key)); if (!x.name || !x.phone) throw new Error('빈 값'); x.ts = r.ts; x.no = r.no; x.kind = r.kind; list.push(x); }
+      catch (e) { bad.push(r); }
+    });
+    var lock = LockService.getScriptLock(), had = lock.hasLock();
+    if (!had && !lock.tryLock(15000)) break;
+    try {
+      if (Number(p.getProperty('CF_SUB_DONE') || 0) !== done) continue;
+      bad.forEach(function (r) { try { p.setProperty('CF_SUB_BAD_' + r.id, JSON.stringify(r)); } catch (e2) {} });
+      subApply_(list);
+      SpreadsheetApp.flush();
+      p.setProperty('CF_SUB_DONE', String(rows[rows.length - 1].id));
+      n += list.length;
+    } finally { if (!had) lock.releaseLock(); }
+  }
+  if (n) { p.setProperty('CF_DIRTY', '1'); bust_(); }   // 옮겼으면 내 현황 묶음과 글번호를 바로 다시 보낸다
+  return n;
+}
 // 연수하는 날 낮(12~19시)에만 true. 이때만 1분마다 출석 줄을 가져온다
 function cfLive_() {
   var cache = CacheService.getScriptCache(), per = cache.get('cfPeriods');
@@ -2014,6 +2077,7 @@ function cfTick() {
   if (!live && !dirty && min % 5 !== 0) return;
   step('pull', cfPull_);
   step('info', cfInfoPull_);
+  step('sub', cfSubPull_);
   dirty = dirty || p.getProperty('CF_DIRTY') === '1';
   if (dirty || min % (live ? 5 : 15) === 0) {
     p.deleteProperty('CF_DIRTY');
