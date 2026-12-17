@@ -1797,8 +1797,10 @@ function report_() {
 //  · Cloudflare가 받아 적은 출석 줄은 1분마다, 그리고 출석 시트를 읽기 직전에 가져와 '출석' 시트에 옮긴다
 //  · 주소와 열쇠는 스크립트 속성 CF_URL, CF_KEY에만 둔다
 function cfConf_() { var p = PropertiesService.getScriptProperties(); return { url: p.getProperty('CF_URL'), key: p.getProperty('CF_KEY') }; }
+var CFH_ = {};   // 한 번 실행하는 동안 같은 사람의 해시를 다시 계산하지 않는다
 function cfHash_(text, key) {
-  return Utilities.computeHmacSha256Signature(text, key, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('').slice(0, 32);
+  var m = CFH_[text]; if (m) return m;
+  return (CFH_[text] = Utilities.computeHmacSha256Signature(text, key, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('').slice(0, 32));
 }
 function cfCall_(c, path, payload) {
   var r = UrlFetchApp.fetch(c.url + path, { method: 'post', contentType: 'application/json', headers: { 'X-Key': c.key }, payload: JSON.stringify(payload), muteHttpExceptions: true });
@@ -1812,7 +1814,7 @@ function cfPush_() {
     var v = ctx.people[k];
     if (v.indexOf('|w') < 0 && v.indexOf('|t') < 0 && v.indexOf('|p') > 0) people[cfHash_(k, c.key)] = v.split('|')[0];
   });
-  return cfCall_(c, '/push', { ctx: { people: people, days: ctx.days, zoom: ctx.zoom, before: ctx.before, outBefore: ctx.outBefore, test: ctx.test }, stale: true });
+  return cfCall_(c, '/push', { ctx: { people: people, days: ctx.days, zoom: ctx.zoom, before: ctx.before, outBefore: ctx.outBefore, test: ctx.test }, info: cfInfoCtx_(c), stale: true });
 }
 function cfPull_() {
   var c = cfConf_(); if (!c.url || !c.key) return 0;
@@ -1896,16 +1898,194 @@ function cfStatusPush_() {
   res.sent = sent; res.people = Object.keys(now).length - 1;
   return res;
 }
-// 1분마다: 출석 줄 가져오기. 명단과 내 현황 묶음은 바뀌었을 때와 5분마다 다시 보낸다
-function cfTick() {
-  try { cfPull_(); } catch (e) {}
-  var p = PropertiesService.getScriptProperties();
-  if (p.getProperty('CF_DIRTY') === '1' || new Date().getMinutes() % 5 === 0) {
-    p.deleteProperty('CF_DIRTY');
-    try { cfPush_(); } catch (e) {}
-    try { cfStatusPush_(); } catch (e) {}
-    try { kakaoWatch_(); } catch (e) {}
+// 이수정보 입력은 Cloudflare가 먼저 받아 암호문으로 담아 둔다(마지막 날 수백 명이 한꺼번에 내도 줄 서지 않게).
+//  · 여기서는 그 줄을 가져와 풀어서 '이수정보' 시트에 옮겨 적는다. 옮긴 줄은 Cloudflare에서 지워진다
+//  · 검사에 필요한 값(나이스번호 형식, 마감, 시도 목록, 명단 해시)은 cfPush_가 함께 보낸다
+function cfUnseal_(b64, key, gen, secret) {
+  var A = Utilities.MacAlgorithm.HMAC_SHA_512;
+  var k = Utilities.computeHmacSignature(A, Utilities.newBlob('enc|' + key).getBytes(), Utilities.newBlob(secret).getBytes());
+  var data = Utilities.base64Decode(b64), out = [];
+  for (var i = 0, b = 0; i < data.length; i += 64, b++) {
+    var ks = Utilities.computeHmacSignature(A, Utilities.newBlob(gen + '|' + b).getBytes(), k);
+    for (var j = 0; j < 64 && i + j < data.length; j++) out.push(data[i + j] ^ ks[j]);
   }
+  return Utilities.newBlob(out).getDataAsString();
+}
+function cfInfoCtx_(c) {
+  var s = settings_(), all = {}, had = {}, close = 0;
+  var d = toDate_(s['이수정보마감']);
+  if (d) { d = new Date(d.getTime()); d.setHours(23, 59, 59); close = d.getTime(); }
+  rows_('신청자').forEach(function (r) {
+    var name = clean_(r['성명']).replace(/\s/g, ''), ph = normPhone_(r['연락처']);
+    if (name && ph) all[cfHash_(name + '|' + ph, c.key)] = 1;
+  });
+  rows_('이수정보').forEach(function (r) {
+    var name = clean_(r['성명']), ph = normPhone_(r['휴대폰']);
+    if (name && ph) had[cfHash_(name + '|' + ph, c.key)] = 1;
+  });
+  // 게시판 글·환불 요청·셀프신청도 Cloudflare가 먼저 받는다: 마감, 환불 사유 목록, 지금까지 매긴 글번호
+  var reqClose = 0, rd = toDate_(s['셀프신청마감']), seq = { Q: 0, F: 0 };
+  if (rd) { rd = new Date(rd.getTime()); rd.setHours(23, 59, 59); reqClose = rd.getTime(); }
+  rows_('게시판').forEach(function (r) {
+    var k = r['게시판'] === '환불요청' ? 'F' : 'Q', m = /^[QF](\d+)$/.exec(clean_(r['글번호']));
+    seq[k] = Math.max(seq[k] + 1, m && clean_(r['글번호'])[0] === k ? Number(m[1]) : 0);
+  });
+  return { re: s['나이스번호형식'] || '^[A-Za-z0-9]{5,15}$', close: close, all: all, had: had, sido: SIDO, alias: SIDO_ALIAS, reqClose: reqClose, reasons: REFUND_REASONS, seq: seq };
+}
+function infoApply_(list) {
+  if (!list.length) return 0;
+  var sh = sheet_('이수정보'), data = sh.getDataRange().getValues(), at = {}, who = {}, add = [], addAt = {}, up = {}, upN = 0;
+  for (var i = 1; i < data.length; i++) { var k0 = clean_(data[i][2]) + '|' + normPhone_(data[i][4]); if (!at[k0]) at[k0] = { row: i + 1, count: Number(data[i][10] || 0) }; }
+  rows_('신청자').forEach(function (r) {
+    var k1 = clean_(r['성명']).replace(/\s/g, '') + '|' + normPhone_(r['연락처']);
+    if (!who[k1]) who[k1] = r;
+  });
+  list.forEach(function (x) {
+    var key = x.name + '|' + x.phone, ap = who[key] || null, old = at[key];
+    var term = ap ? clean_(ap['기수']) : x.term;
+    var mk = function (count) { return [new Date(x.at), term, x.name, "'" + x.birth, "'" + x.phone, x.sido, x.school, "'" + x.neis, x.email, ap ? 'O' : '명단없음', count]; };
+    if (old) { old.count++; if (!up[old.row]) upN++; up[old.row] = mk(old.count); }
+    else if (addAt[key] !== undefined) { var c = Number(add[addAt[key]][10] || 0) + 1; add[addAt[key]] = mk(c); }
+    else { addAt[key] = add.length; add.push(mk(0)); }
+  });
+  var rowsUp = Object.keys(up).map(Number).sort(function (p, q) { return p - q; });
+  if (upN > 20) {
+    // 고칠 줄이 많으면 한 줄씩 쓰지 않고 그 구간을 한 번에 쓴다(안 바뀐 줄은 있던 값 그대로, 글자 칸은 글자로)
+    var txt = function (v) { if (v instanceof Date) v = Utilities.formatDate(v, 'Asia/Seoul', 'yyyy-MM-dd'); v = String(v === null || v === undefined ? '' : v); return v === '' ? '' : "'" + v; };
+    var lo = rowsUp[0], hi = rowsUp[rowsUp.length - 1], block = [];
+    for (var r = lo; r <= hi; r++) {
+      var d = data[r - 1];
+      block.push(up[r] || [d[0], d[1], d[2], txt(d[3]), txt(d[4]), d[5], d[6], txt(d[7]), d[8], d[9], d[10]]);
+    }
+    sh.getRange(lo, 1, block.length, 11).setValues(block);
+  } else rowsUp.forEach(function (r) { sh.getRange(r, 1, 1, 11).setValues([up[r]]); });
+  if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, add[0].length).setValues(add);
+  return list.length;
+}
+function cfInfoPull_() {
+  var c = cfConf_(); if (!c.url || !c.key) return 0;
+  var p = PropertiesService.getScriptProperties(), n = 0, T = { fetch: 0, unseal: 0, lock: 0, apply: 0, flush: 0 }, t0 = Date.now(), t;
+  for (var round = 0; round < 6; round++) {
+    var done = Number(p.getProperty('CF_INFO_DONE') || 0);
+    t = Date.now();
+    var res = cfCall_(c, '/pullinfo', { done: done }), rows = res.rows || [];
+    T.fetch += Date.now() - t;
+    if (res.stale) p.setProperty('CF_DIRTY', '1');   // 누군가 글·요청을 냈다: 내 현황 묶음을 바로 다시 보낸다
+    if (!rows.length) break;
+    var list = [], bad = [];
+    t = Date.now();
+    rows.forEach(function (r) {   // 푸는 데 시간이 걸리므로 잠금 밖에서 푼다(그동안 게시판 글 등이 기다리지 않게)
+      try { var x = JSON.parse(cfUnseal_(r.v, r.k, r.ts, c.key)); if (!x.name || !x.phone) throw new Error('빈 값'); x.at = r.ts; list.push(x); }
+      catch (e) { bad.push(r); }
+    });
+    T.unseal += Date.now() - t; t = Date.now();
+    var lock = LockService.getScriptLock(), had = lock.hasLock();
+    if (!had && !lock.tryLock(15000)) break;
+    T.lock += Date.now() - t;
+    try {
+      if (Number(p.getProperty('CF_INFO_DONE') || 0) !== done) continue;   // 그사이 다른 실행이 옮겼으면 다시 받아 온다
+      bad.forEach(function (r) { try { p.setProperty('CF_INFO_BAD_' + r.id, JSON.stringify(r)); } catch (e2) {} });   // 못 푼 줄은 버리지 않고 따로 남긴다
+      t = Date.now();
+      infoApply_(list);
+      T.apply += Date.now() - t; t = Date.now();
+      SpreadsheetApp.flush();
+      T.flush += Date.now() - t;
+      p.setProperty('CF_INFO_DONE', String(rows[rows.length - 1].id));
+      n += list.length;
+    } finally { if (!had) lock.releaseLock(); }
+  }
+  if (n) bust_();
+  if (Date.now() - t0 > 8000) console.log('cfInfoPull n=' + n + ' rounds=' + round + ' ' + JSON.stringify(T));   // 오래 걸린 때만 어디서 걸렸는지 남긴다
+  return n;
+}
+// Cloudflare가 먼저 받아 둔 게시판 글·환불 요청·셀프신청을 가져와 시트에 옮겨 적는다(줄 모양은 boardWrite_, submitRequest_와 같다)
+function subApply_(list) {
+  if (!list.length) return 0;
+  var who = {}, seen = {}, board = [], req = [], mails = [];
+  rows_('신청자').forEach(function (r) {
+    var k1 = clean_(r['성명']).replace(/\s/g, '') + '|' + normPhone_(r['연락처']);
+    if (!who[k1]) who[k1] = r;
+  });
+  // 같은 줄을 두 번 옮기지 않게: 이미 시트에 있는 번호+휴대폰은 건너뛴다
+  sheet_('게시판').getDataRange().getValues().forEach(function (r) { seen['b|' + clean_(r[1]) + '|' + normPhone_(r[6])] = 1; });
+  sheet_('셀프신청').getDataRange().getValues().forEach(function (r) { seen['r|' + clean_(r[1]) + '|' + normPhone_(r[4])] = 1; });
+  list.forEach(function (x) {
+    var a = who[x.name.replace(/\s/g, '') + '|' + x.phone] || null, sk = (x.kind === 'request' ? 'r|' : 'b|') + x.no + '|' + x.phone;
+    if (seen[sk]) return;
+    seen[sk] = 1;
+    if (x.kind === 'request') {
+      req.push([new Date(x.ts), x.no, x.type, x.name, "'" + x.phone, a ? a['기수'] : clean_(x.fromTerm), '', clean_(x.receipt) ? "'" + clean_(x.receipt) : '', clean_(x.memo), '접수', a ? '' : '신청자 명단에서 찾지 못함', '']);
+    } else {
+      var term = a ? a['기수'] : clean_(x.term);
+      board.push([new Date(x.ts), x.no, x.board, x.title, x.content, x.name, "'" + x.phone, term, x.pub ? 'Y' : 'N', x.reason || '', '접수', '', '', a ? '' : '신청자 명단에서 찾지 못함', x.email || '']);
+      if (x.board === '환불요청') mails.push({ no: x.no, name: x.name, phone: x.phone, email: x.email, reason: x.reason, term: term });
+    }
+  });
+  [['게시판', board], ['셀프신청', req]].forEach(function (y) {
+    if (!y[1].length) return;
+    var sh = sheet_(y[0]); sh.getRange(sh.getLastRow() + 1, 1, y[1].length, y[1][0].length).setValues(y[1]);
+  });
+  mails.forEach(function (m) { queueBoardMail_('환불 접수', m); });
+  return board.length + req.length;
+}
+function cfSubPull_() {
+  var c = cfConf_(); if (!c.url || !c.key) return 0;
+  var p = PropertiesService.getScriptProperties(), n = 0;
+  for (var round = 0; round < 4; round++) {
+    var done = Number(p.getProperty('CF_SUB_DONE') || 0);
+    var rows = cfCall_(c, '/pullsub', { done: done }).rows || [];
+    if (!rows.length) break;
+    var list = [], bad = [];
+    rows.forEach(function (r) {
+      try { var x = JSON.parse(cfUnseal_(r.v, r.k, r.ts, c.key)); if (!x.name || !x.phone) throw new Error('빈 값'); x.ts = r.ts; x.no = r.no; x.kind = r.kind; list.push(x); }
+      catch (e) { bad.push(r); }
+    });
+    var lock = LockService.getScriptLock(), had = lock.hasLock();
+    if (!had && !lock.tryLock(15000)) break;
+    try {
+      if (Number(p.getProperty('CF_SUB_DONE') || 0) !== done) continue;
+      bad.forEach(function (r) { try { p.setProperty('CF_SUB_BAD_' + r.id, JSON.stringify(r)); } catch (e2) {} });
+      subApply_(list);
+      SpreadsheetApp.flush();
+      p.setProperty('CF_SUB_DONE', String(rows[rows.length - 1].id));
+      n += list.length;
+    } finally { if (!had) lock.releaseLock(); }
+  }
+  if (n) { p.setProperty('CF_DIRTY', '1'); bust_(); }   // 옮겼으면 내 현황 묶음과 글번호를 바로 다시 보낸다
+  return n;
+}
+// 연수하는 날 낮(12~19시)에만 true. 이때만 1분마다 출석 줄을 가져온다
+function cfLive_() {
+  var cache = CacheService.getScriptCache(), per = cache.get('cfPeriods');
+  if (per === null) {
+    var s = settings_();
+    per = Object.keys(s).filter(function (k) { return k.indexOf('연수기간_') === 0; }).map(function (k) { return String(s[k] || ''); }).join(',');
+    try { cache.put('cfPeriods', per, 600); } catch (e) {}
+  }
+  var now = new Date(), day = Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd'), hour = Number(Utilities.formatDate(now, 'Asia/Seoul', 'H'));
+  if (hour < 12 || hour > 19) return false;
+  return per.split(',').some(function (x) { var a = x.split('~'); return a.length === 2 && day >= a[0].trim() && day <= a[1].trim(); });
+}
+// 1분마다 깨어나지만, 연수하는 날 낮이 아니면 5분에 한 번만 일한다(하루 실행 시간 한도를 아끼려고).
+//  · 출석 줄·이수정보 줄 가져오기: 연수 중 1분, 평소 5분
+//  · 명단과 내 현황 묶음 보내기: 바뀌었을 때, 그리고 연수 중 5분·평소 15분마다
+function cfTick() {
+  var p = PropertiesService.getScriptProperties(), min = new Date().getMinutes(), live = false, t0 = Date.now(), log = [];
+  var step = function (name, fn) { var t = Date.now(), r = ''; try { r = fn(); } catch (e) { r = 'ERR ' + e; } log.push(name + '=' + (Date.now() - t) + 'ms' + (r && typeof r !== 'object' ? '(' + r + ')' : '')); };
+  try { live = cfLive_(); } catch (e) {}
+  var dirty = p.getProperty('CF_DIRTY') === '1';
+  if (!live && !dirty && min % 5 !== 0) return;
+  step('pull', cfPull_);
+  step('info', cfInfoPull_);
+  step('sub', cfSubPull_);
+  dirty = dirty || p.getProperty('CF_DIRTY') === '1';
+  if (dirty || min % (live ? 5 : 15) === 0) {
+    p.deleteProperty('CF_DIRTY');
+    step('push', cfPush_);
+    step('status', cfStatusPush_);
+  }
+  if (dirty || min % 5 === 0) step('kakao', kakaoWatch_);
+  if (Date.now() - t0 > 8000) console.log('cfTick ' + log.join(' '));   // 오래 걸린 때만 어디서 걸렸는지 실행 기록에 남긴다
 }
 function cfInstall() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'cfTick') ScriptApp.deleteTrigger(t); });
@@ -2008,7 +2188,7 @@ function makeTestAccount() {
 //  · 답하지 못한 질문이 새로 생기면 5분 안에 운영자 메일로 알린다(30분에 한 통, 질문 내용은 메일에 싣지 않는다)
 function kakaoLog_(p) {
   var c = cfConf_(); if (!c.url || !c.key) throw new Error('Cloudflare 연결 설정(CF_URL, CF_KEY)이 없어요.');
-  var out = cfCall_(c, '/kakao/log', { done: p.done || [], undo: !!p.undo });
+  var out = cfCall_(c, '/kakao/log', { done: p.done || [], undo: !!p.undo, reply: p.reply || null });
   try { CacheService.getScriptCache().put('kakaoOpen', String(out.open || 0), 120); } catch (e) {}
   out.channel = settings_()['카카오채널'] || '';
   return out;
