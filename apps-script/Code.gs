@@ -1985,19 +1985,21 @@ function cfLive_() {
 //  · 출석 줄·이수정보 줄 가져오기: 연수 중 1분, 평소 5분
 //  · 명단과 내 현황 묶음 보내기: 바뀌었을 때, 그리고 연수 중 5분·평소 15분마다
 function cfTick() {
-  var p = PropertiesService.getScriptProperties(), min = new Date().getMinutes(), live = false;
+  var p = PropertiesService.getScriptProperties(), min = new Date().getMinutes(), live = false, t0 = Date.now(), log = [];
+  var step = function (name, fn) { var t = Date.now(), r = ''; try { r = fn(); } catch (e) { r = 'ERR ' + e; } log.push(name + '=' + (Date.now() - t) + 'ms' + (r && typeof r !== 'object' ? '(' + r + ')' : '')); };
   try { live = cfLive_(); } catch (e) {}
   var dirty = p.getProperty('CF_DIRTY') === '1';
   if (!live && !dirty && min % 5 !== 0) return;
-  try { cfPull_(); } catch (e) {}
-  try { cfInfoPull_(); } catch (e) {}
+  step('pull', cfPull_);
+  step('info', cfInfoPull_);
   dirty = dirty || p.getProperty('CF_DIRTY') === '1';
   if (dirty || min % (live ? 5 : 15) === 0) {
     p.deleteProperty('CF_DIRTY');
-    try { cfPush_(); } catch (e) {}
-    try { cfStatusPush_(); } catch (e) {}
+    step('push', cfPush_);
+    step('status', cfStatusPush_);
   }
-  if (dirty || min % 5 === 0) { try { kakaoWatch_(); } catch (e) {} }
+  if (dirty || min % 5 === 0) step('kakao', kakaoWatch_);
+  if (Date.now() - t0 > 8000) console.log('cfTick ' + log.join(' '));   // 오래 걸린 때만 어디서 걸렸는지 실행 기록에 남긴다
 }
 function cfInstall() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'cfTick') ScriptApp.deleteTrigger(t); });
