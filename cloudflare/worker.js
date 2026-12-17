@@ -3,6 +3,8 @@
 //  · 출석체크는 여기서 받아 D1에 적고, 앱스 스크립트가 1분마다 가져가 시트에 옮긴다
 //  · 명단은 이름·번호 대신 암호화한 값(HMAC)만 받는다. 이름과 번호는 저장하지 않는다
 //  · 내 현황은 앱스 스크립트가 사람마다 따로 잠가서 보낸 묶음을 여기서 풀어 답한다(그 사람의 이름+번호가 있어야만 풀린다)
+//  · 이수정보 입력은 여기서 먼저 받아 암호문으로 잠깐 담아 두고, 앱스 스크립트가 가져가 시트에 옮기면 지운다(몰려도 줄 서지 않는다)
+//  · 내 현황을 틀린 이름·번호로 계속 조회하면 같은 접속지에서는 잠시 막는다
 //  · 그 밖의 요청(게시판·자료 등)과 여기서 판단하기 애매한 것은 앱스 스크립트로 그대로 넘긴다
 const GAS = 'https://script.google.com/macros/s/AKfycbyFz10xZl-ZNEJhCafs6uVA_dZWz7NE_E9RIn8fLzy4NncP9zKA3RyCMNohywviDde7nQ/exec';
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
@@ -76,6 +78,120 @@ async function unseal(b64, key, gen, secret) {
   }
   return new TextDecoder().decode(data);
 }
+async function seal(plain, key, gen, secret) {
+  const enc = new TextEncoder(), alg = { name: 'HMAC', hash: 'SHA-512' };
+  const k0 = await crypto.subtle.importKey('raw', enc.encode(secret), alg, false, ['sign']);
+  const k = await crypto.subtle.importKey('raw', await crypto.subtle.sign('HMAC', k0, enc.encode('enc|' + key)), alg, false, ['sign']);
+  const data = enc.encode(plain);
+  for (let i = 0, b = 0; i < data.length; i += 64, b++) {
+    const ks = new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(gen + '|' + b)));
+    for (let j = 0; j < 64 && i + j < data.length; j++) data[i + j] ^= ks[j];
+  }
+  let t = ''; for (let i = 0; i < data.length; i++) t += String.fromCharCode(data[i]);
+  return btoa(t);
+}
+
+// ───── 이수정보 입력: 여기서 먼저 받는다 ─────
+//  · 검사는 앱스 스크립트의 validateInfo_와 같다. 검사에 필요한 값(나이스번호 형식, 마감, 시도 목록, 명단 해시)은 앱스 스크립트가 보내 준다
+//  · 받은 내용은 한 줄마다 다른 열쇠로 잠가 infoq에 담는다. 앱스 스크립트가 가져가 시트에 옮긴 뒤에는 지운다
+async function ensureInfo(env) {
+  if (mem.infoReady) return;
+  await env.DB.batch([
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS infoq (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, h TEXT NOT NULL, k TEXT NOT NULL, v TEXT NOT NULL)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS infoq_h ON infoq (h)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS infodone (h TEXT PRIMARY KEY)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS fails (k TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL)')
+  ]);
+  mem.infoReady = true;
+}
+async function getInfoCtx(env) {
+  let c = mem.infoctx;
+  if (!c || Date.now() - c.read > 15000) {
+    const r = await kvGet(env, 'infoctx');
+    if (!r) return null;
+    c = mem.infoctx = { v: JSON.parse(r.v), read: Date.now() };
+  }
+  return c.v;
+}
+const cleanStr = v => (v === null || v === undefined ? '' : String(v).trim());
+function normBirth(v) {
+  let d = cleanStr(v).replace(/\D/g, '');
+  if (d.length === 6) d = (Number(d.slice(0, 2)) > 30 ? '19' : '20') + d;
+  if (d.length !== 8) return '';
+  const y = +d.slice(0, 4), m = +d.slice(4, 6), day = +d.slice(6, 8);
+  const dt = new Date(Date.UTC(y, m - 1, day));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== day) return '';
+  if (y < 1940 || y > 2008) return '';
+  return d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6, 8);
+}
+function normSido(v, I) {
+  const s = cleanStr(v).replace(/\s/g, '');
+  if (!s) return '';
+  const alias = I.alias || {}, full = Object.keys(alias).sort((a, b) => b.length - a.length);
+  for (let i = 0; i < full.length; i++) if (s.indexOf(full[i]) === 0) return alias[full[i]];
+  const two = s.slice(0, 2);
+  return (I.sido || []).indexOf(two) >= 0 ? two : '';
+}
+function validateInfo(d, I) {
+  const errors = [];
+  const name = cleanStr(d.name).replace(/\s/g, ''), phone = normPhone(d.phone), birth = normBirth(d.birth), sido = normSido(d.sido, I);
+  const school = cleanStr(d.school), neis = cleanStr(d.neis).replace(/\s/g, '').toUpperCase(), email = cleanStr(d.email), term = cleanStr(d.term);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push('이메일을 정확히 입력해 주세요. (환불·이수 안내를 이메일로 보내 드려요)');
+  if (!name || name.length < 2) errors.push('성명을 정확히 입력해 주세요.');
+  if (!phone) errors.push('휴대폰 번호 형식이 맞지 않아요. (예: 010-1234-5678)');
+  if (!birth) errors.push('생년월일은 8자리로 입력해 주세요. (예: 19850315)');
+  if (!sido) errors.push('시도교육청을 목록에서 골라 주세요.');
+  if (!school) errors.push('학교명을 입력해 주세요.');
+  if (school && !/(학교|유치원|교육청|교육지원청|연구원|센터)$/.test(school)) errors.push('학교명은 "OO초등학교"처럼 정식 명칭으로 입력해 주세요.');
+  if (!new RegExp(I.re || '^[A-Za-z0-9]{5,15}$').test(neis)) errors.push('나이스 개인번호 형식을 확인해 주세요.');
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push('이메일 형식을 확인해 주세요.');
+  if (!term) errors.push('수강 기수를 골라 주세요.');
+  return { errors: errors, value: { name: name, phone: phone, birth: birth, sido: sido, school: school, neis: neis, email: email, term: term } };
+}
+// 받을 준비(검사 값)가 아직 없으면 null을 돌려 앱스 스크립트가 예전처럼 직접 처리하게 한다
+async function info(env, d) {
+  const I = await getInfoCtx(env);
+  if (!I || !env.KEY) return null;
+  if (I.close && Date.now() > I.close) return { ok: false, error: '이수정보 입력 기간이 끝났습니다. 문의메일로 연락해 주세요.' };
+  const v = validateInfo(d, I);
+  if (v.errors.length) return { ok: false, error: v.errors.join('\n') };
+  const x = v.value, h = await hmac(x.name + '|' + x.phone, env.KEY), ts = Date.now();
+  const k = 'infoq|' + ts + '|' + crypto.randomUUID().slice(0, 8);
+  await ensureInfo(env);
+  const r = await env.DB.batch([
+    env.DB.prepare('INSERT INTO infoq (ts, h, k, v) VALUES (?, ?, ?, ?)').bind(ts, h, k, await seal(JSON.stringify(x), k, ts, env.KEY)),
+    env.DB.prepare('INSERT OR IGNORE INTO infodone (h) VALUES (?)').bind(h)
+  ]);
+  return { ok: true, updated: !r[1].meta.changes || !!(I.had && I.had[h]), matched: !!(I.all && I.all[h]) };
+}
+// 방금 낸 이수정보가 아직 시트로 옮겨지기 전이어도 내 현황에는 바로 보이게 한다
+async function pendingInfo(env, h, key) {
+  try {
+    await ensureInfo(env);
+    const r = await env.DB.prepare('SELECT ts, k, v FROM infoq WHERE h = ? ORDER BY id DESC LIMIT 1').bind(h).first();
+    if (!r) return null;
+    const x = JSON.parse(await unseal(r.v, r.k, r.ts, env.KEY));
+    return { at: kst(r.ts).date, term: x.term, sido: x.sido, school: x.school, birthMasked: String(x.birth).slice(0, 4) + '-**-**' };
+  } catch (e) { return null; }
+}
+// 틀린 조회를 같은 접속지에서 10분에 30번 넘게 하면 그 10분 동안은 조회를 받지 않는다(접속지는 알아볼 수 없게 바꿔서만 적는다)
+const FAIL_MAX = 30;
+async function failKey(req, env) {
+  const ip = req.headers.get('CF-Connecting-IP') || '';
+  if (!ip || !env.KEY) return '';
+  return await hmac('ip|' + ip + '|' + Math.floor(Date.now() / 600000), env.KEY);
+}
+async function failBlocked(env, fk) {
+  if (!fk) return false;
+  try { await ensureInfo(env); const r = await env.DB.prepare('SELECT n FROM fails WHERE k = ?').bind(fk).first(); return !!r && r.n >= FAIL_MAX; } catch (e) { return false; }
+}
+async function failAdd(env, fk) {
+  if (!fk) return;
+  await ensureInfo(env);
+  await env.DB.prepare('INSERT INTO fails (k, n, at) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = n + 1').bind(fk, Date.now()).run();
+  if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM fails WHERE at < ?').bind(Date.now() - 3600000).run();
+}
+
 const WAIT = ['예정', '미입실', '수강 중', '퇴실'];
 // 내 현황: 받아 둔 묶음이 없거나, 본인이 방금 무언가 제출해서 묶음이 낡았으면 null(앱스 스크립트가 직접 답한다)
 async function status(env, d) {
@@ -94,6 +210,8 @@ async function status(env, d) {
     if (r && r.o && (!day.out || kst(r.o).hm > day.out)) day.out = kst(r.o).hm;
     if (day.in) day.status = day.out ? '퇴실' : '수강 중';
   }
+  const pend = await pendingInfo(env, h, key);
+  if (pend) { if (o.applicant && o.applicant.term) pend.term = o.applicant.term; o.info = pend; }
   if (o.certificate) {
     let as = mem.assets;
     if (!as || Date.now() - as.read > 60000) { const r = await kvGet(env, 'assets'); as = mem.assets = { v: r ? JSON.parse(r.v) : {}, read: Date.now() }; }
@@ -260,11 +378,12 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     try {
       // 앱스 스크립트 전용(열쇠 필요): 명단 올리기, 출석 줄 가져가기
-      if (url.pathname === '/push' || url.pathname === '/pull' || url.pathname === '/kakao/log') {
+      if (url.pathname === '/push' || url.pathname === '/pull' || url.pathname === '/pullinfo' || url.pathname === '/kakao/log') {
         if (!env.KEY || req.headers.get('X-Key') !== env.KEY) return reply({ ok: false, error: 'forbidden' }, 403);
         const p = await req.json();
         if (url.pathname === '/push') {
           if (p.ctx) { await kvPut(env, 'ctx', JSON.stringify(p.ctx)); delete mem.ctx; }
+          if (p.info) { await kvPut(env, 'infoctx', JSON.stringify(p.info)); delete mem.infoctx; }
           if (p.stale) await env.DB.prepare("UPDATE kv SET at = 0 WHERE k = 'content'").run();
           if (p.status) {
             const hs = Object.keys(p.status), up = env.DB.prepare('INSERT INTO status (h, v, gen, stale) VALUES (?, ?, ?, 0) ON CONFLICT(h) DO UPDATE SET v = excluded.v, gen = excluded.gen');
@@ -275,10 +394,25 @@ export default {
           }
           // 이 묶음은 gen 시각의 시트를 읽어 만든 것이라, 그보다 먼저 제출한 사람은 다시 여기서 답해도 된다
           if (p.gen) await env.DB.prepare('UPDATE status SET stale = 0 WHERE stale > 0 AND stale < ?').bind(p.gen - 2000).run();
+          // 시트로 옮겨졌고 새 내 현황 묶음에도 담긴 이수정보 줄은 여기서 지운다
+          if (p.gen && p.status) {
+            try { await ensureInfo(env); const dn = await kvGet(env, 'infoDone'); if (dn) await env.DB.prepare('DELETE FROM infoq WHERE id <= ? AND ts < ?').bind(Number(dn.v) || 0, p.gen - 2000).run(); } catch (e) {}
+          }
           if (p.assets) { await kvPut(env, 'assets', p.assets); delete mem.assets; }
           return reply({ ok: true });
         }
         if (url.pathname === '/kakao/log') return reply(await kakaoLog(env, p));
+        if (url.pathname === '/pullinfo') {
+          // done = 시트에 옮겨 적은 마지막 줄 번호. 옮긴 지 30분이 지난 줄은 내 현황 묶음을 기다리지 않고 지운다
+          await ensureInfo(env);
+          const done = Number(p.done) || 0;
+          if (done) {
+            await kvPut(env, 'infoDone', String(done));
+            await env.DB.prepare('DELETE FROM infoq WHERE id <= ? AND ts < ?').bind(done, Date.now() - 1800000).run();
+          }
+          const q = await env.DB.prepare('SELECT id, ts, k, v FROM infoq WHERE id > ? ORDER BY id LIMIT 300').bind(done).all();
+          return reply({ ok: true, rows: q.results });
+        }
         const rows = await env.DB.prepare('SELECT id, ts, term, date, kind, h, memo FROM attend WHERE id > ? ORDER BY id LIMIT 1000').bind(Number(p.after) || 0).all();
         return reply({ ok: true, rows: rows.results });
       }
@@ -291,12 +425,21 @@ export default {
         try { out = await attend(env, p.data || {}); } catch (e) { out = null; }
         if (out) return reply(out);
       }
+      if (p.action === 'info') {
+        let out = null;
+        try { out = await info(env, p.data || {}); } catch (e) { out = null; }
+        if (out) return reply(out);
+      }
+      let fk = '';
       if (p.action === 'status') {
+        try { fk = await failKey(req, env); } catch (e) { fk = ''; }
+        if (await failBlocked(env, fk)) return reply({ ok: false, error: '조회를 여러 번 틀려서 잠시 멈췄어요. 10분쯤 뒤에 다시 시도해 주세요.' });
         let st = null;
         try { st = await status(env, p.data || {}); } catch (e) { st = null; }
         if (st) return reply(st);
       }
       const res = await toGas(body);
+      if (p.action === 'status' && fk && /"ok"\s*:\s*false/.test(res) && res.indexOf('일치하는 정보가 없') >= 0) ctx.waitUntil(failAdd(env, fk).catch(() => {}));
       if (p.action && READS.indexOf(p.action) < 0 && p.data) ctx.waitUntil(markStale(env, p.data).catch(() => {}));
       return reply(res);
     } catch (e) {

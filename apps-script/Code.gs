@@ -1812,7 +1812,7 @@ function cfPush_() {
     var v = ctx.people[k];
     if (v.indexOf('|w') < 0 && v.indexOf('|t') < 0 && v.indexOf('|p') > 0) people[cfHash_(k, c.key)] = v.split('|')[0];
   });
-  return cfCall_(c, '/push', { ctx: { people: people, days: ctx.days, zoom: ctx.zoom, before: ctx.before, outBefore: ctx.outBefore, test: ctx.test }, stale: true });
+  return cfCall_(c, '/push', { ctx: { people: people, days: ctx.days, zoom: ctx.zoom, before: ctx.before, outBefore: ctx.outBefore, test: ctx.test }, info: cfInfoCtx_(c), stale: true });
 }
 function cfPull_() {
   var c = cfConf_(); if (!c.url || !c.key) return 0;
@@ -1896,16 +1896,104 @@ function cfStatusPush_() {
   res.sent = sent; res.people = Object.keys(now).length - 1;
   return res;
 }
-// 1분마다: 출석 줄 가져오기. 명단과 내 현황 묶음은 바뀌었을 때와 5분마다 다시 보낸다
+// 이수정보 입력은 Cloudflare가 먼저 받아 암호문으로 담아 둔다(마지막 날 수백 명이 한꺼번에 내도 줄 서지 않게).
+//  · 여기서는 그 줄을 가져와 풀어서 '이수정보' 시트에 옮겨 적는다. 옮긴 줄은 Cloudflare에서 지워진다
+//  · 검사에 필요한 값(나이스번호 형식, 마감, 시도 목록, 명단 해시)은 cfPush_가 함께 보낸다
+function cfUnseal_(b64, key, gen, secret) {
+  var A = Utilities.MacAlgorithm.HMAC_SHA_512;
+  var k = Utilities.computeHmacSignature(A, Utilities.newBlob('enc|' + key).getBytes(), Utilities.newBlob(secret).getBytes());
+  var data = Utilities.base64Decode(b64), out = [];
+  for (var i = 0, b = 0; i < data.length; i += 64, b++) {
+    var ks = Utilities.computeHmacSignature(A, Utilities.newBlob(gen + '|' + b).getBytes(), k);
+    for (var j = 0; j < 64 && i + j < data.length; j++) out.push(data[i + j] ^ ks[j]);
+  }
+  return Utilities.newBlob(out).getDataAsString();
+}
+function cfInfoCtx_(c) {
+  var s = settings_(), all = {}, had = {}, close = 0;
+  var d = toDate_(s['이수정보마감']);
+  if (d) { d = new Date(d.getTime()); d.setHours(23, 59, 59); close = d.getTime(); }
+  rows_('신청자').forEach(function (r) {
+    var name = clean_(r['성명']).replace(/\s/g, ''), ph = normPhone_(r['연락처']);
+    if (name && ph) all[cfHash_(name + '|' + ph, c.key)] = 1;
+  });
+  rows_('이수정보').forEach(function (r) {
+    var name = clean_(r['성명']), ph = normPhone_(r['휴대폰']);
+    if (name && ph) had[cfHash_(name + '|' + ph, c.key)] = 1;
+  });
+  return { re: s['나이스번호형식'] || '^[A-Za-z0-9]{5,15}$', close: close, all: all, had: had, sido: SIDO, alias: SIDO_ALIAS };
+}
+function infoApply_(list) {
+  if (!list.length) return 0;
+  var sh = sheet_('이수정보'), data = sh.getDataRange().getValues(), at = {}, who = {}, add = [], addAt = {};
+  for (var i = 1; i < data.length; i++) { var k0 = clean_(data[i][2]) + '|' + normPhone_(data[i][4]); if (!at[k0]) at[k0] = { row: i + 1, count: Number(data[i][10] || 0) }; }
+  rows_('신청자').forEach(function (r) {
+    var k1 = clean_(r['성명']).replace(/\s/g, '') + '|' + normPhone_(r['연락처']);
+    if (!who[k1]) who[k1] = r;
+  });
+  list.forEach(function (x) {
+    var key = x.name + '|' + x.phone, ap = who[key] || null, old = at[key];
+    var term = ap ? clean_(ap['기수']) : x.term;
+    var mk = function (count) { return [new Date(x.at), term, x.name, "'" + x.birth, "'" + x.phone, x.sido, x.school, "'" + x.neis, x.email, ap ? 'O' : '명단없음', count]; };
+    if (old) { old.count++; var v = mk(old.count); sh.getRange(old.row, 1, 1, v.length).setValues([v]); }
+    else if (addAt[key] !== undefined) { var c = Number(add[addAt[key]][10] || 0) + 1; add[addAt[key]] = mk(c); }
+    else { addAt[key] = add.length; add.push(mk(0)); }
+  });
+  if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, add[0].length).setValues(add);
+  return list.length;
+}
+function cfInfoPull_() {
+  var c = cfConf_(); if (!c.url || !c.key) return 0;
+  var lock = LockService.getScriptLock(), had = lock.hasLock(), n = 0;
+  if (!had && !lock.tryLock(8000)) return 0;
+  try {
+    var p = PropertiesService.getScriptProperties();
+    for (var round = 0; round < 6; round++) {
+      var done = Number(p.getProperty('CF_INFO_DONE') || 0);
+      var rows = (cfCall_(c, '/pullinfo', { done: done }).rows) || [];
+      if (!rows.length) break;
+      var list = [];
+      rows.forEach(function (r) {
+        try { var x = JSON.parse(cfUnseal_(r.v, r.k, r.ts, c.key)); if (!x.name || !x.phone) throw new Error('빈 값'); x.at = r.ts; list.push(x); }
+        catch (e) { try { p.setProperty('CF_INFO_BAD_' + r.id, JSON.stringify(r)); } catch (e2) {} }   // 못 푼 줄은 버리지 않고 따로 남긴다
+      });
+      infoApply_(list);
+      SpreadsheetApp.flush();
+      p.setProperty('CF_INFO_DONE', String(rows[rows.length - 1].id));
+      n += list.length;
+    }
+  } finally { if (!had) lock.releaseLock(); }
+  if (n) bust_();
+  return n;
+}
+// 연수하는 날 낮(12~19시)에만 true. 이때만 1분마다 출석 줄을 가져온다
+function cfLive_() {
+  var cache = CacheService.getScriptCache(), per = cache.get('cfPeriods');
+  if (per === null) {
+    var s = settings_();
+    per = Object.keys(s).filter(function (k) { return k.indexOf('연수기간_') === 0; }).map(function (k) { return String(s[k] || ''); }).join(',');
+    try { cache.put('cfPeriods', per, 600); } catch (e) {}
+  }
+  var now = new Date(), day = Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd'), hour = Number(Utilities.formatDate(now, 'Asia/Seoul', 'H'));
+  if (hour < 12 || hour > 19) return false;
+  return per.split(',').some(function (x) { var a = x.split('~'); return a.length === 2 && day >= a[0].trim() && day <= a[1].trim(); });
+}
+// 1분마다 깨어나지만, 연수하는 날 낮이 아니면 5분에 한 번만 일한다(하루 실행 시간 한도를 아끼려고).
+//  · 출석 줄·이수정보 줄 가져오기: 연수 중 1분, 평소 5분
+//  · 명단과 내 현황 묶음 보내기: 바뀌었을 때, 그리고 연수 중 5분·평소 15분마다
 function cfTick() {
+  var p = PropertiesService.getScriptProperties(), min = new Date().getMinutes(), live = false;
+  try { live = cfLive_(); } catch (e) {}
+  var dirty = p.getProperty('CF_DIRTY') === '1';
+  if (!live && !dirty && min % 5 !== 0) return;
   try { cfPull_(); } catch (e) {}
-  var p = PropertiesService.getScriptProperties();
-  if (p.getProperty('CF_DIRTY') === '1' || new Date().getMinutes() % 5 === 0) {
+  try { if (cfInfoPull_()) dirty = true; } catch (e) {}
+  if (dirty || min % (live ? 5 : 15) === 0) {
     p.deleteProperty('CF_DIRTY');
     try { cfPush_(); } catch (e) {}
     try { cfStatusPush_(); } catch (e) {}
-    try { kakaoWatch_(); } catch (e) {}
   }
+  if (dirty || min % 5 === 0) { try { kakaoWatch_(); } catch (e) {} }
 }
 function cfInstall() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'cfTick') ScriptApp.deleteTrigger(t); });
