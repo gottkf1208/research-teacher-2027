@@ -1944,26 +1944,28 @@ function infoApply_(list) {
 }
 function cfInfoPull_() {
   var c = cfConf_(); if (!c.url || !c.key) return 0;
-  var lock = LockService.getScriptLock(), had = lock.hasLock(), n = 0;
-  if (!had && !lock.tryLock(8000)) return 0;
-  try {
-    var p = PropertiesService.getScriptProperties();
-    for (var round = 0; round < 6; round++) {
-      var done = Number(p.getProperty('CF_INFO_DONE') || 0);
-      var res = cfCall_(c, '/pullinfo', { done: done }), rows = res.rows || [];
-      if (res.stale) p.setProperty('CF_DIRTY', '1');   // 누군가 글·요청을 냈다: 내 현황 묶음을 바로 다시 보낸다
-      if (!rows.length) break;
-      var list = [];
-      rows.forEach(function (r) {
-        try { var x = JSON.parse(cfUnseal_(r.v, r.k, r.ts, c.key)); if (!x.name || !x.phone) throw new Error('빈 값'); x.at = r.ts; list.push(x); }
-        catch (e) { try { p.setProperty('CF_INFO_BAD_' + r.id, JSON.stringify(r)); } catch (e2) {} }   // 못 푼 줄은 버리지 않고 따로 남긴다
-      });
+  var p = PropertiesService.getScriptProperties(), n = 0;
+  for (var round = 0; round < 6; round++) {
+    var done = Number(p.getProperty('CF_INFO_DONE') || 0);
+    var res = cfCall_(c, '/pullinfo', { done: done }), rows = res.rows || [];
+    if (res.stale) p.setProperty('CF_DIRTY', '1');   // 누군가 글·요청을 냈다: 내 현황 묶음을 바로 다시 보낸다
+    if (!rows.length) break;
+    var list = [], bad = [];
+    rows.forEach(function (r) {   // 푸는 데 시간이 걸리므로 잠금 밖에서 푼다(그동안 게시판 글 등이 기다리지 않게)
+      try { var x = JSON.parse(cfUnseal_(r.v, r.k, r.ts, c.key)); if (!x.name || !x.phone) throw new Error('빈 값'); x.at = r.ts; list.push(x); }
+      catch (e) { bad.push(r); }
+    });
+    var lock = LockService.getScriptLock(), had = lock.hasLock();
+    if (!had && !lock.tryLock(15000)) break;
+    try {
+      if (Number(p.getProperty('CF_INFO_DONE') || 0) !== done) continue;   // 그사이 다른 실행이 옮겼으면 다시 받아 온다
+      bad.forEach(function (r) { try { p.setProperty('CF_INFO_BAD_' + r.id, JSON.stringify(r)); } catch (e2) {} });   // 못 푼 줄은 버리지 않고 따로 남긴다
       infoApply_(list);
       SpreadsheetApp.flush();
       p.setProperty('CF_INFO_DONE', String(rows[rows.length - 1].id));
       n += list.length;
-    }
-  } finally { if (!had) lock.releaseLock(); }
+    } finally { if (!had) lock.releaseLock(); }
+  }
   if (n) bust_();
   return n;
 }
