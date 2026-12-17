@@ -1950,7 +1950,8 @@ function cfInfoPull_() {
     var p = PropertiesService.getScriptProperties();
     for (var round = 0; round < 6; round++) {
       var done = Number(p.getProperty('CF_INFO_DONE') || 0);
-      var rows = (cfCall_(c, '/pullinfo', { done: done }).rows) || [];
+      var res = cfCall_(c, '/pullinfo', { done: done }), rows = res.rows || [];
+      if (res.stale) p.setProperty('CF_DIRTY', '1');   // 누군가 글·요청을 냈다: 내 현황 묶음을 바로 다시 보낸다
       if (!rows.length) break;
       var list = [];
       rows.forEach(function (r) {
@@ -1987,7 +1988,8 @@ function cfTick() {
   var dirty = p.getProperty('CF_DIRTY') === '1';
   if (!live && !dirty && min % 5 !== 0) return;
   try { cfPull_(); } catch (e) {}
-  try { if (cfInfoPull_()) dirty = true; } catch (e) {}
+  try { cfInfoPull_(); } catch (e) {}
+  dirty = dirty || p.getProperty('CF_DIRTY') === '1';
   if (dirty || min % (live ? 5 : 15) === 0) {
     p.deleteProperty('CF_DIRTY');
     try { cfPush_(); } catch (e) {}

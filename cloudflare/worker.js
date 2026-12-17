@@ -411,7 +411,9 @@ export default {
             await env.DB.prepare('DELETE FROM infoq WHERE id <= ? AND ts < ?').bind(done, Date.now() - 1800000).run();
           }
           const q = await env.DB.prepare('SELECT id, ts, k, v FROM infoq WHERE id > ? ORDER BY id LIMIT 300').bind(done).all();
-          return reply({ ok: true, rows: q.results });
+          // 누군가 글·요청을 내서 내 현황 묶음을 새로 받아야 하면 알려 준다(앱스 스크립트가 다음 묶음을 바로 보낸다)
+          const sc = await env.DB.prepare('SELECT COUNT(*) AS n FROM status WHERE stale > 0').first();
+          return reply({ ok: true, rows: q.results, stale: (sc && sc.n) || 0 });
         }
         const rows = await env.DB.prepare('SELECT id, ts, term, date, kind, h, memo FROM attend WHERE id > ? ORDER BY id LIMIT 1000').bind(Number(p.after) || 0).all();
         return reply({ ok: true, rows: rows.results });
