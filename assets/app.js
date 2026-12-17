@@ -537,7 +537,7 @@
         v.innerHTML = '<div class="narrow"><div class="result"><i class="xi-check-circle-o"></i><h4>' + (res.updated ? '이수정보가 수정됐어요' : '이수정보가 제출됐어요') + '</h4>' +
           '<table class="info-table" style="text-align:left;margin:24px 0 8px">' + row('기수', d.term) + row('성명', d.name) + row('생년월일', d.birth) + row('시도교육청', d.sido) + row('학교명', d.school) + '</table>' +
           '<p class="note">틀린 곳이 있으면 같은 이름·휴대폰으로 다시 제출하면 돼요.' +
-          (res.matched ? '' : '<br><b style="color:var(--danger)">신청자 명단에서 이름·번호를 바로 찾지 못했어요. 연수 신청할 때 쓴 휴대폰 번호인지 확인해 주세요.</b>') + '</p></div>' +
+          (res.matched ? '' : '<br><b style="color:var(--danger)">신청자 명단에서 이름·번호를 바로 찾지 못했어요. 연수 신청할 때 쓴 휴대폰 번호인지 확인해 주세요. 입금 확인 전이라면 명단에 아직 없을 수 있어요.</b>') + '</p></div>' +
           '<div class="btns"><a class="btn line" href="#/info">다시 입력</a><a class="btn" href="#/status">내 현황 조회</a></div></div>';
       });
     };
@@ -725,7 +725,7 @@
   function renderStatus(v) {
     v.innerHTML = '<div class="narrow"><form class="form" id="stForm" novalidate>' +
       field('성명', true, '<input type="text" name="name" autocomplete="name">', 'name') +
-      field('휴대폰', true, '<input type="tel" name="phone" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000">', 'phone', '연수 신청할 때 쓴 번호를 입력해 주세요.') +
+      field('휴대폰', true, '<input type="tel" name="phone" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000">', 'phone', '연수 신청할 때 쓴 번호를 입력해 주세요. 입금이 확인된 뒤부터 조회할 수 있어요.') +
       '</form><div class="btns"><button class="btn navy" id="stSubmit"><i class="xi-search"></i>조회하기</button></div><div id="stOut"></div></div>';
     var f = $('#stForm');
     autoPhone(f.phone);
@@ -919,14 +919,18 @@
       el.value = d.length < 4 ? d : d.length < 8 ? d.slice(0, 3) + '-' + d.slice(3) : d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
     });
   }
+  // 운영 사이트 명단에는 입금이 확인된 분만 올라간다. 명단에 없다는 답에는 그 안내를 덧붙인다
+  function paidNote(e) {
+    return /명단에서 찾지 못했어요|일치하는 정보가 없어요/.test(e || '') ? e + ' 입금이 확인된 분부터 명단에 올라가요. 입금하셨다면 반영까지 하루 이틀 걸릴 수 있어요.' : e;
+  }
   function submit(btn, action, data, ok, fail) {
     btn.disabled = true;
     var label = btn.innerHTML;
     btn.innerHTML = '보내는 중…';
     api(action, data, function (n, max) { btn.innerHTML = '접속이 몰려 다시 보내는 중… (' + (n + 1) + '/' + max + ')'; }).then(function (res) {
       if (res.ok) ok(res);
-      else if (fail) fail(res.error);
-      else window.alert(res.error || '처리하지 못했어요.');
+      else if (fail) fail(paidNote(res.error));
+      else window.alert(paidNote(res.error) || '처리하지 못했어요.');
     }).catch(function () {
       var at = action === 'attend';
       var msg = at ? '지금 접속이 몰려 기록하지 못했어요.\n30초쯤 뒤에 버튼을 한 번 더 눌러 주세요.\n계속 안 되면 이 화면을 캡처해 오픈채팅방이나 Q&A 게시판에 남겨 주세요. Zoom 접속 기록으로 출석을 확인해 드리니 걱정하지 않으셔도 돼요.' : '연결이 불안정해요. 잠시 후 다시 시도해 주세요.';
