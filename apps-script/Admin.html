@@ -498,7 +498,7 @@ function refreshBoot() {
     $('#ssLink').href = b.ssUrl; $('#siteLink').href = b.site || '#';
     DUPS = b.dups || {};
     var bp = (b.board || {});
-    CNT.reqs = b.pending; CNT.check = b.issues; CNT.outbox = b.outbox || 0; CNT.mats = b.materialsPending || 0; CNT.kakao = b.kakao || 0; CNT.board = (bp.qna || 0) + (bp.refund || 0);
+    CNT.reqs = b.pending; CNT.check = b.issues; CNT.outbox = b.outbox || 0; CNT.mats = b.materialsPending || 0; CNT.kakao = 0; CNT.board = (bp.qna || 0) + (bp.refund || 0);
     drawNav();
     return b;
   });
@@ -1071,7 +1071,13 @@ function renderMats() {
 // ───── 카카오톡 채널 ─────
 var KK_UI = { filter: 'miss' };
 function kkTime(ts) { var d = new Date(ts + 9 * 3600e3), z = function (n) { return ('0' + n).slice(-2); }; return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + ' ' + z(d.getUTCHours()) + ':' + z(d.getUTCMinutes()); }
-function renderKakao(p) {
+function renderKakao() {
+  // 2026-12-19: 자동응답 챗봇을 껐다. 채널에 온 말은 모두 채널 1:1 채팅으로 들어오고 답도 거기서 직접 한다
+  CNT.kakao = 0; drawNav();
+  $('#main').innerHTML = '<h2>카카오 채널</h2><p class="sub">자동응답 챗봇은 2026.12.19.(토)에 껐어요. 선생님들이 채널에 남긴 말은 모두 채널 1:1 채팅으로 들어오고, 답도 거기서 직접 해요.</p>' +
+    '<div class="toolbar"><a class="btn" href="https://business.kakao.com/space/10814914/channel/_fxgxaeX/chats" target="_blank" rel="noopener">채널 채팅 열기</a></div>';
+}
+function renderKakaoOld(p) {
   run('kakao', p || {}).then(function (t) {
     CNT.kakao = t.open || 0; drawNav();
     var rows = t.rows || [], list = rows.filter(function (r) { return KK_UI.filter === 'all' || (!r.hit && !r.done); });
