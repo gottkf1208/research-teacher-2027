@@ -451,16 +451,23 @@
     var termOpts = C.terms.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
     v.innerHTML = '<div class="narrow">' +
       (C.deadlines.request ? '<p class="note" style="text-align:right">셀프 신청 마감 : <b style="color:var(--danger)">' + esc(C.deadlines.request) + '</b></p>' : '') +
-      '<p class="note" style="margin:0 0 24px">수강 취소는 <a href="#/refund" style="color:var(--pink-deep);font-weight:700;text-decoration:underline">환불 요청</a>에서 받아요. 기수 변경은 받지 않아요. 여기서는 현금영수증 번호 수정과 기타 문의만 접수해요.</p>' +
+      '<h3 class="sec">접수 없이 바로 되는 것</h3>' +
+      '<table class="info-table"><tbody>' +
+      '<tr><th>증명서 출력</th><td>납입증명서와 수강 신청 확인서는 <a href="#/status" style="text-decoration:underline;font-weight:700">내 현황 조회</a>에서 바로 PDF로 저장하고 인쇄할 수 있어요. 입금이 확인된 뒤부터 열려요.</td></tr>' +
+      '<tr><th>이수증</th><td>연수가 끝난 뒤 2027년 3월쯤 서울대학교 사범대학 교육연수원 홈페이지에서 출력해요.</td></tr>' +
+      '<tr><th>현금영수증</th><td>따로 신청하지 않아도 신청할 때 쓴 휴대폰 번호로 발급돼요. <b>다른 번호로 받고 싶을 때만</b> 아래에서 접수해 주세요.</td></tr>' +
+      '<tr><th>취소 · 환불</th><td><a href="#/refund" style="text-decoration:underline;font-weight:700">환불 요청</a>에서 받아요. 기수 변경은 받지 않아요.</td></tr>' +
+      '</tbody></table>' +
+      '<h3 class="sec">접수하기</h3>' +
       '<form class="form" id="reqForm" novalidate>' +
-      field('신청 유형', true, '<div class="radios">' + ['현금영수증 수정', '기타 문의'].map(function (t, i) {
-        return '<label><input type="radio" name="type" value="' + t + '"' + (i === 0 ? ' checked' : '') + '>' + t + '</label>';
+      field('신청 유형', true, '<div class="radios">' + [['현금영수증 수정', '현금영수증 번호 바꾸기'], ['기타 문의', '그 밖의 문의']].map(function (t, i) {
+        return '<label><input type="radio" name="type" value="' + t[0] + '"' + (i === 0 ? ' checked' : '') + '>' + t[1] + '</label>';
       }).join('') + '</div>', 'type') +
       field('성명', true, '<input type="text" name="name" autocomplete="name" placeholder="연수 신청할 때 쓴 이름">', 'name') +
       field('휴대폰', true, '<input type="tel" name="phone" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000">', 'phone', '신청할 때 쓴 번호로 본인을 확인해요.') +
       field('수강 기수', false, '<select name="fromTerm"><option value="">선택</option>' + termOpts + '</select>', 'fromTerm') +
       '<div data-show="현금영수증 수정">' + field('현금영수증 번호', true, '<input type="text" name="receipt" inputmode="numeric" placeholder="현금영수증을 받을 휴대폰 번호">', 'receipt', '연수 마지막 날까지 접수한 번호로 기수가 끝난 다음 주에 발급돼요. 사업자 지출증빙용은 발급하지 않아요.') + '</div>' +
-      field('내용', false, '<textarea name="memo" placeholder="필요한 내용을 적어 주세요. (선택)"></textarea>', 'memo') +
+      '<div data-show="기타 문의">' + field('문의 내용', true, '<textarea name="memo" placeholder="무엇을 도와드리면 될지 적어 주세요."></textarea>', 'memo') + '</div>' +
       '</form>' + agreeBox() +
       '<div class="btns"><button class="btn navy" id="reqSubmit"><i class="xi-check"></i>신청하기</button></div></div>';
     var f = $('#reqForm');
@@ -473,15 +480,17 @@
     autoPhone(f.phone);
     $('#reqSubmit').onclick = function () {
       clearErrs(f);
-      var d = { type: f.type.value, name: f.name.value.trim(), phone: f.phone.value, fromTerm: f.fromTerm.value, receipt: f.receipt.value.trim(), memo: f.memo.value.trim() };
+      var other = f.type.value === '기타 문의';
+      var d = { type: f.type.value, name: f.name.value.trim(), phone: f.phone.value, fromTerm: f.fromTerm.value, receipt: other ? '' : f.receipt.value.trim(), memo: other ? f.memo.value.trim() : '' };
       var bad = false;
       if (!d.name) bad = setErr(f, 'name', '성명을 입력해 주세요.') || true;
       if (!normPhone(d.phone)) bad = setErr(f, 'phone', '010-0000-0000 형식으로 입력해 주세요.') || true;
       if (d.type === '현금영수증 수정' && !d.receipt) bad = setErr(f, 'receipt', '현금영수증 번호를 입력해 주세요.') || true;
+      if (other && d.memo.length < 5) bad = setErr(f, 'memo', '문의 내용을 5자 이상 적어 주세요.') || true;
       if (!$('#agree').checked) { alertBox('개인정보 수집·이용에 동의해 주세요.'); bad = true; }
       if (bad) return focusErr(f);
       submit(this, 'request', d, function (res) {
-        v.innerHTML = '<div class="narrow"><div class="result"><i class="xi-check-circle-o"></i><h4>' + esc(d.type) + ' 신청이 접수됐어요</h4>' +
+        v.innerHTML = '<div class="narrow"><div class="result"><i class="xi-check-circle-o"></i><h4>' + (other ? '문의가' : '현금영수증 번호 변경이') + ' 접수됐어요</h4>' +
           '<p>접수번호 <b style="color:var(--navy);font-size:20px">' + esc(res.no) + '</b></p>' +
           '<p class="note">처리 결과는 <a href="#/status" style="text-decoration:underline">내 현황 조회</a>에서 확인할 수 있어요. 같은 내용으로 메일을 다시 보내지 않으셔도 돼요.' +
           (res.matched ? '' : '<br><b style="color:var(--danger)">신청자 명단에서 이름·번호를 바로 찾지 못했어요. 운영팀이 직접 확인할게요.</b>') + '</p></div>' +
@@ -545,6 +554,12 @@
 
   // ───────── 출석체크: 출석 → 강의실 입장 → 퇴실 ─────────
   var ME_KEY = 'snu27_me';
+  // Zoom 입장 링크에 이름(기수_성명_뒷4자리)을 실어 보낸다. Zoom에 로그인한 분이나 일부 휴대폰 앱에서는 적용되지 않을 수 있다
+  var WHO = null;
+  function zoomUrl(u, term) {
+    if (!u || !WHO || !term || /[?&]uname=/.test(u)) return u;
+    return u + (u.indexOf('?') < 0 ? '?' : '&') + 'uname=' + encodeURIComponent(term + '_' + WHO.name + '_' + WHO.phone.slice(-4));
+  }
   function loadMe() { try { return JSON.parse(localStorage.getItem(ME_KEY) || 'null'); } catch (e) { return null; } }
   function saveMe(me) { try { if (me) localStorage.setItem(ME_KEY, JSON.stringify(me)); else localStorage.removeItem(ME_KEY); } catch (e) {} }
   function renderAttend(v) {
@@ -575,6 +590,7 @@
       if (!d.phone) bad = setErr(f, 'phone', '010-0000-0000 형식으로 입력해 주세요.') || true;
       if (bad) return focusErr(f);
       saveMe($('#atRemember').checked ? { name: d.name, phone: d.phone } : null);
+      WHO = { name: d.name, phone: d.phone };
       submit(btn, 'attend', d, function (res) { attendDone($('#atOut2'), res); }, function (msg) {
         $('#atOut2').innerHTML = '<div class="result fail" style="margin-top:28px"><i class="xi-error-o"></i><h4>' + (kind === 'in' ? '출석체크가 안 됐어요' : '퇴실체크가 안 됐어요') + '</h4><p class="note" style="white-space:pre-line">' + esc(msg) + '</p></div>';
       });
@@ -588,7 +604,7 @@
       $('#st1').className = 'done'; $('#st2').className = 'on';
       out.innerHTML = '<div class="result" style="margin-top:28px"><i class="xi-check-circle-o"></i><h4>' + esc(r.time) + ' 출석 완료' + test + '</h4>' +
         '<p class="note">' + esc(r.term) + ' · ' + esc(wd(r.date)) + ' (' + esc(r.start) + '~' + esc(r.end) + ')' + (r.late > 0 ? '<br>시작 시각보다 ' + r.late + '분 늦게 출석했어요.' : '') + '</p>' +
-        (r.zoom ? '<a class="btn navy big" id="zoomGo" href="' + esc(r.zoom) + '" target="_blank" rel="noopener" style="margin-top:12px"><i class="xi-video-camera"></i>강의실(Zoom) 입장</a>' : '<p class="note"><b>강의실 링크가 아직 등록되지 않았어요.</b> 오픈채팅 공지를 확인해 주세요.</p>') +
+        (r.zoom ? '<a class="btn navy big" id="zoomGo" href="' + esc(zoomUrl(r.zoom, r.term)) + '" target="_blank" rel="noopener" style="margin-top:12px"><i class="xi-video-camera"></i>강의실(Zoom) 입장</a>' : '<p class="note"><b>강의실 링크가 아직 등록되지 않았어요.</b> 오픈채팅 공지를 확인해 주세요.</p>') +
         '<p class="note" style="margin-top:16px">오늘 출석은 이걸로 끝이에요. 강의실에서 만나요 : )</p></div>';
       var z = $('#zoomGo'); if (z) z.onclick = function () { $('#st2').className = 'done'; $('#st3').className = 'on'; };
     } else {
@@ -736,6 +752,7 @@
       if (!d.name) bad = setErr(f, 'name', '성명을 입력해 주세요.') || true;
       if (!d.phone) bad = setErr(f, 'phone', '010-0000-0000 형식으로 입력해 주세요.') || true;
       if (bad) return focusErr(f);
+      WHO = { name: d.name, phone: d.phone };
       submit(this, 'status', d, function (res) { showStatus($('#stOut'), res); }, function (msg) {
         $('#stOut').innerHTML = '<div class="result fail" style="margin-top:32px"><i class="xi-error-o"></i><h4>조회 결과가 없어요</h4><p class="note">' + esc(msg) + '</p></div>';
       });
@@ -759,7 +776,7 @@
       '<div class="status-row"><div>게시판 글</div><div>' + ((r.posts || []).length ? r.posts.map(function (q) {
         return '<div style="padding:6px 0">' + stateBadge2(q.state) + ' ' + esc(q.board === '환불요청' ? '환불 요청' : q.title) + ' <span class="note">(' + esc(q.no) + ', ' + esc(wd(q.at)) + ')</span></div>';
       }).join('') : '<span class="note">남긴 글이 없어요.</span>') + '</div></div>' +
-      (a && a.state !== '취소' ? '<div class="status-row"><div>Zoom 강의실</div><div>' + (open ? (L.zoom ? '<a class="btn navy" style="height:40px;padding:0 18px" href="' + esc(L.zoom) + '" target="_blank" rel="noopener"><i class="xi-video-camera"></i>Zoom 입장</a> <span class="note">출석은 <a href="#/attend" style="text-decoration:underline">출석체크</a>를 먼저 눌러 주세요.</span>' : '<span class="note">Zoom 링크는 연수 전날 여기에 올라와요.</span>') : lock) + '</div></div>' +
+      (a && a.state !== '취소' ? '<div class="status-row"><div>Zoom 강의실</div><div>' + (open ? (L.zoom ? '<a class="btn navy" style="height:40px;padding:0 18px" href="' + esc(zoomUrl(L.zoom, a.term)) + '" target="_blank" rel="noopener"><i class="xi-video-camera"></i>Zoom 입장</a> <span class="note">출석은 <a href="#/attend" style="text-decoration:underline">출석체크</a>를 먼저 눌러 주세요.</span>' : '<span class="note">Zoom 링크는 연수 전날 여기에 올라와요.</span>') : lock) + '</div></div>' +
         '<div class="status-row"><div>오픈채팅방</div><div>' + (open ? (L.kakao ? '<a class="btn line" style="height:40px;padding:0 18px" href="' + esc(L.kakao) + '" target="_blank" rel="noopener"><i class="xi-kakaotalk"></i>' + esc(a.term) + ' 오픈채팅 들어가기</a>' : '<span class="note">오픈채팅방 주소는 준비되는 대로 여기에 올라와요.</span>') : lock) + '</div></div>' +
         '<div class="status-row"><div>연수자료 · 출석</div><div>' + (open ? '<a class="btn line" style="height:40px;padding:0 18px" href="#/materials">연수자료 보기</a> <a class="btn line" style="height:40px;padding:0 18px" href="#/attend">출석체크</a>' : lock) + '</div></div>' : '') +
       '<div class="status-row"><div>연수비 납입증명서</div><div>' + (r.certificate ? '<button class="btn line" style="height:40px;padding:0 18px" id="certBtn"><i class="xi-print"></i>증명서 보기 · PDF 저장</button>' : '<span class="note"><i class="xi-lock-o"></i> 입금 확인 후 발급할 수 있어요.</span>') + '</div></div>' +
@@ -858,6 +875,7 @@
   }
   function showCert(out, c, enroll) {
     var sheet = enroll ? enrollSheet : certSheet, fname = enroll ? '수강신청확인서_' : '연수비납입증명서_';
+    if (!DEMO) api('log', { e: enroll ? 'enroll' : 'cert' }).catch(function () {});
     certFonts();
     out.innerHTML = '<div class="cert-view"><div class="cert-fit">' + sheet(c) + '</div></div>' +
       '<div class="btns cert-btns"><button class="btn" id="certPdf"><i class="xi-download"></i>PDF 저장</button><button class="btn line" onclick="window.print()"><i class="xi-print"></i>인쇄</button></div>';
