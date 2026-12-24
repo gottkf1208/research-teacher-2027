@@ -397,20 +397,22 @@ async function cacheOf(env, p) {
 }
 
 // ───── 이용 횟수: 날짜·기능별 숫자만 센다(이름·번호·접속지는 적지 않는다) ─────
-//  · 몰릴 때 쓰기가 밀리지 않도록 잠깐 모았다가 5초에 한 번 적는다
+//  · 몰릴 때 쓰기가 밀리지 않도록 3초씩 모아서 한 번에 적는다
 const ACTS = ['attend', 'info', 'boardWrite', 'request', 'boardView', 'boardList', 'status', 'materials', 'materialUpload'];
 const LOGS = ['cert', 'enroll', 'bot', 'faq'];
 function count(env, ctx, a) {
   const c = mem.cnt = mem.cnt || {};
   c[a] = (c[a] || 0) + 1;
-  if (mem.cntAt && Date.now() - mem.cntAt < 5000) return;
-  mem.cntAt = Date.now();
+  if (mem.cntBusy) return;
+  mem.cntBusy = true;
+  // 3초 동안 들어온 것을 모아 한 번에 적는다(몰린 뒤 조용해져도 빠뜨리지 않게, 기다렸다가 적는 일을 이 요청이 맡는다)
   ctx.waitUntil((async () => {
-    const day = kst(Date.now()).date, now = mem.cnt; mem.cnt = {};
+    await new Promise(ok => setTimeout(ok, 3000));
+    const day = kst(Date.now()).date, now = mem.cnt; mem.cnt = {}; mem.cntBusy = false;
     if (!mem.usageReady) { await env.DB.prepare('CREATE TABLE IF NOT EXISTS usage (day TEXT NOT NULL, a TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, a))').run(); mem.usageReady = true; }
     const up = env.DB.prepare('INSERT INTO usage (day, a, n) VALUES (?, ?, ?) ON CONFLICT(day, a) DO UPDATE SET n = n + excluded.n');
     await env.DB.batch(Object.keys(now).map(k => up.bind(day, k, now[k])));
-  })().catch(() => {}));
+  })().catch(() => { mem.cntBusy = false; }));
 }
 
 // 앱스 스크립트의 attend_와 같은 판단. 명단에 없거나 입금 전·대기·테스트 계정이면 null을 돌려 앱스 스크립트가 직접 처리하게 한다
