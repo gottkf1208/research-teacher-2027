@@ -6,6 +6,8 @@
 //  · 이수정보 입력은 여기서 먼저 받아 암호문으로 잠깐 담아 두고, 앱스 스크립트가 가져가 시트에 옮기면 지운다(몰려도 줄 서지 않는다)
 //  · 게시판 글·환불 요청·셀프신청도 같은 방식으로 여기서 먼저 받는다(글번호·접수번호도 여기서 매긴다)
 //  · 내 현황을 틀린 이름·번호로 계속 조회하면 같은 접속지에서는 잠시 막는다
+//  · 연수자료·글 목록·강사 사진은 앱스 스크립트가 답한 것을 잠깐 담아 두었다가 그대로 답한다(한꺼번에 몰려도 구글 쪽은 한 번만 읽는다)
+//  · 기능별 이용 횟수를 날짜별로 센다(누가 썼는지는 적지 않는다)
 //  · 그 밖의 요청(게시판·자료 등)과 여기서 판단하기 애매한 것은 앱스 스크립트로 그대로 넘긴다
 const GAS = 'https://script.google.com/macros/s/AKfycbyFz10xZl-ZNEJhCafs6uVA_dZWz7NE_E9RIn8fLzy4NncP9zKA3RyCMNohywviDde7nQ/exec';
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
@@ -259,7 +261,7 @@ async function boardListAdd(env, d, res) {
     const o = JSON.parse(res);
     if (!o || !o.ok || !o.items) return res;
     await ensureInfo(env);
-    const q = await env.DB.prepare("SELECT ts, kind, no, k, v FROM subq WHERE kind = 'board' AND id > ? ORDER BY id LIMIT 100").bind(await subDone(env)).all();
+    const q = await env.DB.prepare("SELECT ts, kind, no, k, v FROM subq WHERE kind = 'board' AND (id > ? OR ts > ?) ORDER BY id LIMIT 100").bind(await subDone(env), Date.now() - 120000).all();
     if (!q.results.length) return res;
     const board = d.board === '환불요청' ? '환불요청' : 'Q&A';
     for (const r of q.results) {
@@ -340,6 +342,76 @@ async function markStale(env, d) {
   await env.DB.prepare('UPDATE status SET stale = ? WHERE h = ?').bind(Date.now(), await hmac(name + '|' + phone, env.KEY)).run();
 }
 const toGas = body => fetch(GAS, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body, redirect: 'follow' }).then(r => r.text());
+
+// ───── 읽기만 하는 요청 담아 두기: 연수자료(기수별), 글 목록(게시판별), 강사 사진 ─────
+//  · 담아 둔 것이 있으면 바로 답하고, 낡았으면 먼저 표시를 바꾼 한 곳만 뒤에서 구글 쪽을 다시 읽는다(안내와 같은 방식)
+//  · 연수자료는 입금이 확인된 명단에 있는 사람에게만 여기서 답한다. 그 밖의 사람은 앱스 스크립트가 직접 판단한다
+const TTL = { materials: 60000, boardList: 20000, people: 600000 };
+const okJson = t => { try { return JSON.parse(t).ok === true; } catch (e) { return false; } };
+async function cachePut(env, k, v) {
+  if (v.length > 1800000) return;
+  await kvPut(env, k, v);
+  mem[k] = { v: v, at: Date.now(), read: Date.now() };
+}
+async function cached(env, ctx, k, ttl, body) {
+  let c = mem[k];
+  if (!c || Date.now() - c.read > 10000) {
+    const r = await kvGet(env, k);
+    c = r && r.v ? (mem[k] = { v: r.v, at: r.at, read: Date.now() }) : null;
+  }
+  if (!c) return null;
+  if (Date.now() - c.at > ttl) {
+    const old = c.at; c.at = Date.now();
+    ctx.waitUntil((async () => {
+      const m = await env.DB.prepare('UPDATE kv SET at = ? WHERE k = ? AND at = ?').bind(Date.now(), k, old).run();
+      if (!m.meta.changes) return;
+      try { const t = await toGas(body); if (okJson(t)) await cachePut(env, k, t); } catch (e) {}
+    })());
+  }
+  return c.v;
+}
+// 담아 둔 것이 아직 없을 때 한꺼번에 몰리면, 먼저 자리를 잡은 한 곳만 구글 쪽을 읽고 나머지는 그 답을 잠깐(길어야 6초) 기다린다
+async function coldWait(env, k) {
+  const now = Date.now();
+  let m = await env.DB.prepare("INSERT OR IGNORE INTO kv (k, v, at) VALUES (?, '', ?)").bind(k, now).run();
+  if (!m.meta.changes) m = await env.DB.prepare("UPDATE kv SET at = ? WHERE k = ? AND v = '' AND at < ?").bind(now, k, now - 30000).run();
+  if (m.meta.changes) return null;
+  for (let i = 0; i < 20; i++) {
+    await new Promise(ok => setTimeout(ok, 300));
+    const r = await kvGet(env, k);
+    if (!r) return null;
+    if (r.v) return r.v;
+  }
+  return null;
+}
+// 무엇을 어느 이름으로 담아 둘지. 담아 두지 않는 요청은 null
+async function cacheOf(env, p) {
+  if (p.action === 'boardList') { const b = p.data && p.data.board === '환불요청' ? '환불요청' : 'Q&A'; return { k: 'bl|' + b, body: JSON.stringify({ action: 'boardList', data: { board: b } }) }; }
+  if (p.action === 'people') return { k: 'people', body: '{"action":"people"}' };
+  if (p.action === 'materials' && env.KEY) {
+    const d = p.data || {}, name = cleanStr(d.name).replace(/\s/g, ''), phone = normPhone(d.phone), c = await getCtx(env);
+    const term = name && phone && c ? c.people[await hmac(name + '|' + phone, env.KEY)] : '';
+    if (term) return { k: 'mat|' + term, body: JSON.stringify(p) };
+  }
+  return null;
+}
+
+// ───── 이용 횟수: 날짜·기능별 숫자만 센다(이름·번호·접속지는 적지 않는다) ─────
+//  · 몰릴 때 쓰기가 밀리지 않도록 잠깐 모았다가 5초에 한 번 적는다
+const ACTS = ['attend', 'info', 'boardWrite', 'request', 'boardView', 'boardList', 'status', 'materials', 'materialUpload'];
+const LOGS = ['cert', 'enroll', 'bot', 'faq'];
+function count(env, ctx, a) {
+  const c = mem.cnt = mem.cnt || {};
+  c[a] = (c[a] || 0) + 1;
+  if (mem.cntAt && Date.now() - mem.cntAt < 5000) return;
+  mem.cntAt = Date.now();
+  ctx.waitUntil((async () => {
+    const day = kst(Date.now()).date, now = mem.cnt; mem.cnt = {};
+    if (!mem.usageReady) { await env.DB.prepare('CREATE TABLE IF NOT EXISTS usage (day TEXT NOT NULL, a TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, a))').run(); mem.usageReady = true; }
+    const up = env.DB.prepare('INSERT INTO usage (day, a, n) VALUES (?, ?, ?) ON CONFLICT(day, a) DO UPDATE SET n = n + excluded.n');
+    await env.DB.batch(Object.keys(now).map(k => up.bind(day, k, now[k])));
+  })().catch(() => {}));
+}
 
 // 앱스 스크립트의 attend_와 같은 판단. 명단에 없거나 입금 전·대기·테스트 계정이면 null을 돌려 앱스 스크립트가 직접 처리하게 한다
 async function attend(env, d) {
@@ -491,7 +563,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     try {
       // 앱스 스크립트 전용(열쇠 필요): 명단 올리기, 출석 줄 가져가기
-      if (url.pathname === '/push' || url.pathname === '/pull' || url.pathname === '/pullinfo' || url.pathname === '/pullsub' || url.pathname === '/kakao/log') {
+      if (url.pathname === '/push' || url.pathname === '/pull' || url.pathname === '/pullinfo' || url.pathname === '/pullsub' || url.pathname === '/kakao/log' || url.pathname === '/stats') {
         if (!env.KEY || req.headers.get('X-Key') !== env.KEY) return reply({ ok: false, error: 'forbidden' }, 403);
         const p = await req.json();
         if (url.pathname === '/push') {
@@ -516,6 +588,11 @@ export default {
           return reply({ ok: true });
         }
         if (url.pathname === '/kakao/log') return reply(await kakaoLog(env, p));
+        if (url.pathname === '/stats') {
+          let rows = [];
+          try { rows = (await env.DB.prepare('SELECT day, a, n FROM usage WHERE day >= ? ORDER BY day, a').bind(cleanStr(p.since) || '2026-01-01').all()).results; } catch (e) {}
+          return reply({ ok: true, rows: rows });
+        }
         if (url.pathname === '/pullinfo') {
           // done = 시트에 옮겨 적은 마지막 줄 번호. 옮긴 지 30분이 지난 줄은 내 현황 묶음을 기다리지 않고 지운다
           await ensureInfo(env);
@@ -543,9 +620,11 @@ export default {
         return reply({ ok: true, rows: rows.results });
       }
       if (url.pathname === '/kakao') return await kakao(req, env, ctx);
-      if (req.method === 'GET') return reply(await content(env, ctx));
+      if (req.method === 'GET') { count(env, ctx, 'visit'); return reply(await content(env, ctx)); }
       const body = await req.text();
       let p = {}; try { p = JSON.parse(body); } catch (e) {}
+      if (p.action === 'log') { const e = cleanStr(p.data && p.data.e); if (LOGS.indexOf(e) >= 0) count(env, ctx, 'log:' + e); return reply({ ok: true }); }
+      if (ACTS.indexOf(p.action) >= 0) count(env, ctx, p.action);
       if (p.action === 'attend') {
         let out = null;
         try { out = await attend(env, p.data || {}); } catch (e) { out = null; }
@@ -574,11 +653,18 @@ export default {
         try { st = await status(env, p.data || {}); } catch (e) { st = null; }
         if (st) return reply(st);
       }
-      let res = await toGas(body);
+      let ck = null, res = null;
+      try { ck = await cacheOf(env, p); if (ck) res = await cached(env, ctx, ck.k, TTL[p.action], ck.body); } catch (e) { res = null; }
+      if (res === null && ck) { try { res = await coldWait(env, ck.k); } catch (e) { res = null; } }
+      if (res === null) {
+        res = await toGas(ck ? ck.body : body);
+        if (ck) ctx.waitUntil((okJson(res) ? cachePut(env, ck.k, res) : env.DB.prepare("DELETE FROM kv WHERE k = ? AND v = ''").bind(ck.k).run()).catch(() => {}));
+      }
       if (p.action === 'boardList') res = await boardListAdd(env, p.data || {}, res);
       if (p.action === 'status' && /"ok"\s*:\s*true/.test(res)) {
         try { const d0 = p.data || {}, nm = cleanStr(d0.name).replace(/\s/g, ''), ph = normPhone(d0.phone); if (nm && ph) res = JSON.stringify(await pendingSubs(env, JSON.parse(res), nm, ph)); } catch (e) {}
       }
+      if (p.action === 'status' && /"ok"\s*:\s*false/.test(res) && res.indexOf('일치하는 정보가 없') >= 0) count(env, ctx, 'status:none');
       if (p.action === 'status' && fk && /"ok"\s*:\s*false/.test(res) && res.indexOf('일치하는 정보가 없') >= 0) ctx.waitUntil(failAdd(env, fk).catch(() => {}));
       if (p.action && READS.indexOf(p.action) < 0 && p.data) ctx.waitUntil(markStale(env, p.data).catch(() => {}));
       return reply(res);
