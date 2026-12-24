@@ -324,6 +324,8 @@ function statusOut_(name, phone, a, idx, info, reqRows, postRows) {
     }),
     attendance: a ? (attendanceOf_(name, phone, a) || null) : null
   };
+  // 이수정보 확인 화면에 보여 줄 연수원 명단 값. 본인 이름·번호로 조회한 사람에게만 가고, 이수정보를 내면 더는 싣지 않는다
+  if (a && !info) out.roster = { term: clean_(a['기수']), birth: normBirth_(a['생년월일']), sido: normSido_(a['소속청']), school: clean_(a['소속학교']), neis: clean_(a['NEIS 번호']).toUpperCase(), email: clean_(a['이메일']) };
   if (a && a['입금일'] && a['상태'] !== '취소' && (a['상태'] || '신청') !== '대기') {
     var term = clean_(a['기수']), per = String(s['연수기간_' + term] || '');
     out.links = { zoom: s['줌링크_' + term] || '', kakao: s['오픈카톡_' + term] || '' };
