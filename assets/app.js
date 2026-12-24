@@ -500,20 +500,97 @@
   }
 
   // ───────── 이수정보 입력 ─────────
+  function infoCheck(d) {
+    var e = {};
+    if (!d.term) e.term = '수강 기수를 골라 주세요.';
+    if (!d.name || d.name.length < 2) e.name = '성명을 정확히 입력해 주세요.';
+    if (!d.birth) e.birth = '생년월일 8자리를 확인해 주세요. (예: 19850315)';
+    if (!d.phone) e.phone = '010-0000-0000 형식으로 입력해 주세요.';
+    if (!d.sido) e.sido = '시도교육청을 골라 주세요.';
+    if (!/(학교|유치원|교육청|교육지원청|연구원|센터)$/.test(d.school || '')) e.school = '정식 학교명으로 입력해 주세요. (예: OO초등학교)';
+    if (!/^[A-Z][0-9]{9}$/.test(d.neis || '')) e.neis = '나이스 개인번호는 영문 1자 + 숫자 9자예요. (예: J123456789)';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email || '')) e.email = '이메일 형식을 확인해 주세요.';
+    return e;
+  }
+  function infoSend(v, btn, d) {
+    submit(btn, 'info', d, function (res) {
+      v.innerHTML = '<div class="narrow"><div class="result"><i class="xi-check-circle-o"></i><h4>' + (res.updated ? '이수정보가 수정됐어요' : '이수정보가 제출됐어요') + '</h4>' +
+        '<table class="info-table" style="text-align:left;margin:24px 0 8px">' + row('기수', d.term) + row('성명', d.name) + row('생년월일', d.birth) + row('시도교육청', d.sido) + row('학교명', d.school) + '</table>' +
+        '<p class="note">틀린 곳이 있으면 같은 이름·휴대폰으로 다시 제출하면 돼요.' +
+        (res.matched ? '' : '<br><b style="color:var(--danger)">신청자 명단에서 이름·번호를 바로 찾지 못했어요. 연수 신청할 때 쓴 휴대폰 번호인지 확인해 주세요. 입금 확인 전이라면 명단에 아직 없을 수 있어요.</b>') + '</p></div>' +
+        '<div class="btns"><a class="btn line" href="#/info">다시 입력</a><a class="btn" href="#/status">내 현황 조회</a></div></div>';
+      window.scrollTo(0, 0);
+    });
+  }
+  var INFO_HEAD = '<p class="note" style="margin:0 0 6px;word-break:keep-all;line-height:1.75"><b style="color:var(--navy);font-size:16px">이수증과 나이스 연수 이력에 그대로 들어가는 정보예요.</b><br>';
+  // 1단계: 이름·휴대폰으로 연수원 신청 때 적은 정보를 불러온다. 맞으면 확인 한 번으로 끝난다
   function renderInfo(v) {
-    var termOpts = C.terms.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
-    v.innerHTML = '<div class="narrow">' +
-      '<div class="box" style="margin-bottom:28px"><b style="color:var(--navy)">이수증과 나이스 연수 이력에 그대로 들어가는 정보예요.</b><span class="note" style="display:block;word-break:keep-all;line-height:1.75;margin-top:6px">생년월일, 나이스 개인번호, 소속 학교, 소속 교육청이 맞는지 꼭 본인이 직접 확인해 주세요.<br>정확히 적지 않아 이수 등재에 문제가 생기면 본인 책임이 될 수 있어요.<br>잘못 넣었다면 같은 이름·휴대폰으로 다시 제출하면 최신 내용으로 바뀌어요.' +
-      '<span style="display:block;margin-top:8px">마감 <b style="color:var(--danger)">' + esc(infoDue()) + '</b></span>' + '</span></div>' +
-      '<form class="form" id="infoForm" novalidate>' +
+    var me = loadMe() || {};
+    v.innerHTML = '<div class="narrow">' + INFO_HEAD + '연수 신청할 때 적은 정보를 불러와 드려요. 맞는지 확인만 하면 끝나요.<br>마감 <b style="color:var(--danger)">' + esc(infoDue()) + '</b></p>' +
+      '<form class="form" id="inForm" novalidate style="margin-top:24px">' +
+      field('성명', true, '<input type="text" name="name" autocomplete="name" placeholder="홍길동" value="' + esc(me.name || '') + '">', 'name') +
+      field('휴대폰', true, '<input type="tel" name="phone" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000" value="' + esc(me.phone || '') + '">', 'phone', '연수 신청할 때 쓴 번호를 입력해 주세요.') +
+      '</form><div class="btns"><button class="btn navy" id="inLoad"><i class="xi-search"></i>내 정보 불러오기</button></div><div id="inOut"></div></div>';
+    var f = $('#inForm');
+    autoPhone(f.phone);
+    $('#inLoad').onclick = function () {
+      clearErrs(f);
+      var d = { name: f.name.value.replace(/\s/g, ''), phone: normPhone(f.phone.value) };
+      var bad = false;
+      if (d.name.length < 2) bad = setErr(f, 'name', '성명을 입력해 주세요.') || true;
+      if (!d.phone) bad = setErr(f, 'phone', '010-0000-0000 형식으로 입력해 주세요.') || true;
+      if (bad) return focusErr(f);
+      submit(this, 'status', d, function (res) { infoConfirm(v, d, res); }, function () {
+        infoForm(v, d, '신청자 명단에서 이름·번호를 찾지 못했어요. 입금 확인 전이라면 명단에 아직 없을 수 있어요. 아래에 직접 입력해 주셔도 돼요.');
+      });
+    };
+  }
+  // 2단계: 불러온 정보를 그대로 보여 주고, 맞으면 바로 제출·틀리면 고쳐서 제출
+  function infoConfirm(v, who, res) {
+    var r = res.roster, a = res.applicant;
+    if (res.info) {
+      v.innerHTML = '<div class="narrow"><div class="result"><i class="xi-check-circle-o"></i><h4>이미 제출하셨어요</h4>' +
+        '<p class="note">' + esc(wd(res.info.at)) + ' 제출 · ' + esc(res.info.term) + ' · ' + esc(res.info.sido) + ' ' + esc(res.info.school) + '</p></div>' +
+        '<div class="btns"><button class="btn line" id="inEdit">고쳐서 다시 제출</button><a class="btn" href="#/status">내 현황 조회</a></div></div>';
+      $('#inEdit').onclick = function () { infoForm(v, { name: who.name, phone: who.phone, term: res.info.term }, ''); };
+      return;
+    }
+    if (!r) return infoForm(v, { name: who.name, phone: who.phone, term: a ? a.term : '' }, '');
+    var d = { term: r.term, name: who.name, birth: r.birth || '', phone: who.phone, sido: r.sido || '', school: r.school || '', neis: r.neis || '', email: r.email || '' };
+    var e = infoCheck(d), n = Object.keys(e).length;
+    var line = function (k, key, val) { return '<tr><th>' + esc(k) + '</th><td>' + (val ? esc(val) : '<span class="note">비어 있어요</span>') + (e[key] ? '<div style="color:var(--danger);font-weight:700;font-size:14px;margin-top:4px">' + esc(e[key]) + '</div>' : '') + '</td></tr>'; };
+    v.innerHTML = '<div class="narrow">' + INFO_HEAD + '아래는 <b>연수 신청할 때 적으신 정보</b>예요. 한 글자씩 꼭 확인해 주세요.</p>' +
+      '<table class="info-table" style="margin:20px 0 28px"><tbody>' + line('수강 기수', 'term', d.term) + line('성명', 'name', d.name) + line('생년월일', 'birth', d.birth) + line('휴대폰', 'phone', d.phone) +
+      line('시도교육청', 'sido', d.sido) + line('학교명', 'school', d.school) + line('나이스 개인번호', 'neis', d.neis) + line('이메일', 'email', d.email) + '</tbody></table>' +
+      (n ? '<p class="note" style="text-align:center"><b style="color:var(--danger)">빨간 글씨가 있는 칸은 고쳐야 제출할 수 있어요.</b></p><div class="btns"><button class="btn navy" id="inFix"><i class="xi-pen-o"></i>고쳐서 제출하기</button></div>'
+        : agreeBox() + '<div class="btns"><button class="btn line" id="inFix">틀린 곳이 있어요</button><button class="btn navy" id="inOk"><i class="xi-check"></i>모두 맞아요, 제출</button></div>') + '</div>';
+    $('#inFix').onclick = function () { infoForm(v, d, '', n ? e : null); };
+    if (!n) {
+      $('.agree', v).insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="selfok"> 본인이 직접 확인했고, 위 정보가 정확함을 확인합니다.</label>');
+      $('#inOk').onclick = function () {
+        if (!$('#agree').checked) return alertBox('개인정보 수집·이용에 동의해 주세요.');
+        if (!$('#selfok').checked) return alertBox('본인이 직접 정확하게 확인했는지 확인란에 체크해 주세요.');
+        infoSend(v, this, d);
+      };
+    }
+    window.scrollTo(0, 0);
+  }
+  // 직접 입력·고치기: pre에 든 값은 미리 채워 둔다
+  function infoForm(v, pre, msg, errs) {
+    pre = pre || {};
+    var val = function (k) { return ' value="' + esc(pre[k] || '') + '"'; };
+    var termOpts = C.terms.map(function (t) { return '<option' + (t === pre.term ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('');
+    v.innerHTML = '<div class="narrow">' + INFO_HEAD + '생년월일, 나이스 개인번호, 소속 학교, 소속 교육청이 맞는지 꼭 본인이 직접 확인해 주세요.<br>정확히 적지 않아 이수 등재에 문제가 생기면 본인 책임이 될 수 있어요.<br>잘못 넣었다면 같은 이름·휴대폰으로 다시 제출하면 최신 내용으로 바뀌어요.<br>마감 <b style="color:var(--danger)">' + esc(infoDue()) + '</b></p>' +
+      (msg ? '<p class="note" style="margin:16px 0 0"><b style="color:var(--danger)">' + esc(msg) + '</b></p>' : '') +
+      '<form class="form" id="infoForm" novalidate style="margin-top:24px">' +
       field('수강 기수', true, '<select name="term"><option value="">선택</option>' + termOpts + '</select>', 'term') +
-      field('성명', true, '<input type="text" name="name" autocomplete="name" placeholder="홍길동">', 'name', '띄어쓰기 없이 실명으로 입력해 주세요.') +
-      field('생년월일', true, '<input type="text" name="birth" inputmode="numeric" maxlength="10" placeholder="19850315">', 'birth', '숫자 8자리로 입력하면 자동으로 정리돼요.') +
-      field('휴대폰', true, '<input type="tel" name="phone" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000">', 'phone') +
-      field('시도교육청', true, '<select name="sido"><option value="">선택</option>' + SIDO.map(function (s) { return '<option>' + s + '</option>'; }).join('') + '</select>', 'sido', '근무하는 학교가 속한 교육청을 골라 주세요.') +
-      field('학교명', true, '<input type="text" name="school" placeholder="OO초등학교">', 'school', '"OO초", "OO중"처럼 줄이지 말고 정식 명칭으로 적어 주세요. 파견 중이라면 원래 소속 학교를 적어 주세요.') +
-      field('나이스 개인번호', true, '<input type="text" name="neis" autocapitalize="characters" placeholder="J123456789" maxlength="10">', 'neis', '영문 1자 + 숫자 9자. 나이스 > 나의 메뉴 > 인사기록에서 확인할 수 있어요.') +
-      field('이메일', true, '<input type="email" name="email" autocomplete="email" placeholder="name@example.com">', 'email', '환불·이수 안내를 이메일로 보내 드려요.') +
+      field('성명', true, '<input type="text" name="name" autocomplete="name" placeholder="홍길동"' + val('name') + '>', 'name', '띄어쓰기 없이 실명으로 입력해 주세요.') +
+      field('생년월일', true, '<input type="text" name="birth" inputmode="numeric" maxlength="10" placeholder="19850315"' + val('birth') + '>', 'birth', '숫자 8자리로 입력하면 자동으로 정리돼요.') +
+      field('휴대폰', true, '<input type="tel" name="phone" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000"' + val('phone') + '>', 'phone') +
+      field('시도교육청', true, '<select name="sido"><option value="">선택</option>' + SIDO.map(function (s) { return '<option' + (s === pre.sido ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>', 'sido', '근무하는 학교가 속한 교육청을 골라 주세요.') +
+      field('학교명', true, '<input type="text" name="school" placeholder="OO초등학교"' + val('school') + '>', 'school', '"OO초", "OO중"처럼 줄이지 말고 정식 명칭으로 적어 주세요. 파견 중이라면 원래 소속 학교를 적어 주세요.') +
+      field('나이스 개인번호', true, '<input type="text" name="neis" autocapitalize="characters" placeholder="J123456789" maxlength="10"' + val('neis') + '>', 'neis', '영문 1자 + 숫자 9자. 나이스 > 나의 메뉴 > 인사기록에서 확인할 수 있어요.') +
+      field('이메일', true, '<input type="email" name="email" autocomplete="email" placeholder="name@example.com"' + val('email') + '>', 'email', '환불·이수 안내를 이메일로 보내 드려요.') +
       '</form>' + agreeBox() +
       '<div class="btns"><button class="btn navy" id="infoSubmit"><i class="xi-check"></i>이수정보 제출</button></div></div>';
     var f = $('#infoForm');
@@ -524,32 +601,21 @@
       if (b) { f.birth.value = b; showOk(f, 'birth', b.slice(0, 4) + '년 ' + (+b.slice(5, 7)) + '월 ' + (+b.slice(8)) + '일 맞나요?'); }
     });
     f.school.addEventListener('blur', function () {
-      var s = f.school.value.trim().replace(/초$/, '초등학교').replace(/중$/, '중학교').replace(/고$/, '고등학교');
-      f.school.value = s;
+      f.school.value = f.school.value.trim().replace(/초$/, '초등학교').replace(/중$/, '중학교').replace(/고$/, '고등학교');
     });
+    var mark = function (e) { Object.keys(e).forEach(function (k) { setErr(f, k, e[k]); }); };
+    if (errs) mark(errs);
     $('#infoSubmit').onclick = function () {
       clearErrs(f);
       var d = { term: f.term.value, name: f.name.value.replace(/\s/g, ''), birth: normBirth(f.birth.value), phone: normPhone(f.phone.value), sido: f.sido.value, school: f.school.value.trim(), neis: f.neis.value.replace(/\s/g, '').toUpperCase(), email: f.email.value.trim() };
-      var bad = false;
-      if (!d.term) bad = setErr(f, 'term', '수강 기수를 골라 주세요.') || true;
-      if (d.name.length < 2) bad = setErr(f, 'name', '성명을 정확히 입력해 주세요.') || true;
-      if (!d.birth) bad = setErr(f, 'birth', '생년월일 8자리를 확인해 주세요. (예: 19850315)') || true;
-      if (!d.phone) bad = setErr(f, 'phone', '010-0000-0000 형식으로 입력해 주세요.') || true;
-      if (!d.sido) bad = setErr(f, 'sido', '시도교육청을 골라 주세요.') || true;
-      if (!/(학교|유치원|교육청|교육지원청|연구원|센터)$/.test(d.school)) bad = setErr(f, 'school', '정식 학교명으로 입력해 주세요. (예: OO초등학교)') || true;
-      if (!/^[A-Z][0-9]{9}$/.test(d.neis)) bad = setErr(f, 'neis', '나이스 개인번호는 영문 1자 + 숫자 9자예요. (예: J123456789)') || true;
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) bad = setErr(f, 'email', '이메일 형식을 확인해 주세요.') || true;
+      var e = infoCheck(d), bad = Object.keys(e).length > 0;
+      mark(e);
       if (!$('#agree').checked) { alertBox('개인정보 수집·이용에 동의해 주세요.'); bad = true; }
       else if (!$('#selfok').checked) { alertBox('본인이 직접 정확하게 적었는지 확인란에 체크해 주세요.'); bad = true; }
       if (bad) return focusErr(f);
-      submit(this, 'info', d, function (res) {
-        v.innerHTML = '<div class="narrow"><div class="result"><i class="xi-check-circle-o"></i><h4>' + (res.updated ? '이수정보가 수정됐어요' : '이수정보가 제출됐어요') + '</h4>' +
-          '<table class="info-table" style="text-align:left;margin:24px 0 8px">' + row('기수', d.term) + row('성명', d.name) + row('생년월일', d.birth) + row('시도교육청', d.sido) + row('학교명', d.school) + '</table>' +
-          '<p class="note">틀린 곳이 있으면 같은 이름·휴대폰으로 다시 제출하면 돼요.' +
-          (res.matched ? '' : '<br><b style="color:var(--danger)">신청자 명단에서 이름·번호를 바로 찾지 못했어요. 연수 신청할 때 쓴 휴대폰 번호인지 확인해 주세요. 입금 확인 전이라면 명단에 아직 없을 수 있어요.</b>') + '</p></div>' +
-          '<div class="btns"><a class="btn line" href="#/info">다시 입력</a><a class="btn" href="#/status">내 현황 조회</a></div></div>';
-      });
+      infoSend(v, this, d);
     };
+    window.scrollTo(0, 0);
   }
 
   // ───────── 출석체크: 출석 → 강의실 입장 → 퇴실 ─────────
