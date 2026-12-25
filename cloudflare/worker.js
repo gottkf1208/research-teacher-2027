@@ -15,7 +15,7 @@ const mem = {};
 
 const reply = (body, status) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status: status || 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, CORS) });
 const kvGet = (env, k) => env.DB.prepare('SELECT v, at FROM kv WHERE k = ?').bind(k).first();
-const kvPut = (env, k, v) => env.DB.prepare('INSERT INTO kv (k, v, at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at').bind(k, v, Date.now()).run();
+const kvPut = (env, k, v, at) => env.DB.prepare('INSERT INTO kv (k, v, at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at').bind(k, v, at || Date.now()).run();
 
 async function gasContent() {
   const r = await fetch(GAS + '?action=content', { redirect: 'follow' });
@@ -346,12 +346,16 @@ const toGas = body => fetch(GAS, { method: 'POST', headers: { 'Content-Type': 't
 // ───── 읽기만 하는 요청 담아 두기: 연수자료(기수별), 글 목록(게시판별), 강사 사진 ─────
 //  · 담아 둔 것이 있으면 바로 답하고, 낡았으면 먼저 표시를 바꾼 한 곳만 뒤에서 구글 쪽을 다시 읽는다(안내와 같은 방식)
 //  · 연수자료는 입금이 확인된 명단에 있는 사람에게만 여기서 답한다. 그 밖의 사람은 앱스 스크립트가 직접 판단한다
-const TTL = { materials: 60000, boardList: 20000, people: 600000 };
+const TTL = { materials: 60000, boardList: 20000, people: 600000, boardView: 30000 };
 const okJson = t => { try { return JSON.parse(t).ok === true; } catch (e) { return false; } };
+// 담아 둬도 되는 답인지. 글 보기는 누구나 볼 수 있는 공개 글만 담는다(본인만 보는 글은 늘 구글 쪽에서 본인 확인)
+const keep = (k, t) => { try { const o = JSON.parse(t); return o.ok === true && (k.indexOf('bv|') !== 0 || o.pub === true); } catch (e) { return false; } };
+const isJson = t => { try { JSON.parse(t); return true; } catch (e) { return false; } };
 async function cachePut(env, k, v) {
   if (v.length > 1800000) return;
-  await kvPut(env, k, v);
-  mem[k] = { v: v, at: Date.now(), read: Date.now() };
+  const at = Date.now();   // 여기 적은 시각과 기억해 둔 시각이 같아야 다음에 '내가 새로 읽겠다'는 표시가 먹는다
+  await kvPut(env, k, v, at);
+  mem[k] = { v: v, at: at, read: at };
 }
 async function cached(env, ctx, k, ttl, body) {
   let c = mem[k];
@@ -360,13 +364,22 @@ async function cached(env, ctx, k, ttl, body) {
     c = r && r.v ? (mem[k] = { v: r.v, at: r.at, read: Date.now() }) : null;
   }
   if (!c) return null;
-  if (Date.now() - c.at > ttl) {
+  const age = Date.now() - c.at;
+  if (age > ttl) {
     const old = c.at; c.at = Date.now();
-    ctx.waitUntil((async () => {
+    const again = async () => {
       const m = await env.DB.prepare('UPDATE kv SET at = ? WHERE k = ? AND at = ?').bind(Date.now(), k, old).run();
-      if (!m.meta.changes) return;
-      try { const t = await toGas(body); if (okJson(t)) await cachePut(env, k, t); } catch (e) {}
-    })());
+      if (!m.meta.changes) return null;
+      try {
+        const t = await toGas(body);
+        if (keep(k, t)) { await cachePut(env, k, t); return t; }
+        if (k.indexOf('bv|') === 0 && isJson(t)) { await env.DB.prepare('DELETE FROM kv WHERE k = ?').bind(k).run(); delete mem[k]; return t; }   // 비공개로 바뀌었거나 지워진 글은 담아 둔 것을 버린다
+      } catch (e) {}
+      return null;
+    };
+    // 한참 아무도 안 본 글은 그사이 답변이 달렸을 수 있으니, 낡은 것을 주지 않고 새로 읽어서 답한다(몰려도 새로 읽는 곳은 하나)
+    if (k.indexOf('bv|') === 0 && age > 120000) { const t = await again(); if (t) return t; }
+    else ctx.waitUntil(again());
   }
   return c.v;
 }
@@ -388,6 +401,7 @@ async function coldWait(env, k) {
 async function cacheOf(env, p) {
   if (p.action === 'boardList') { const b = p.data && p.data.board === '환불요청' ? '환불요청' : 'Q&A'; return { k: 'bl|' + b, body: JSON.stringify({ action: 'boardList', data: { board: b } }) }; }
   if (p.action === 'people') return { k: 'people', body: '{"action":"people"}' };
+  if (p.action === 'boardView') { const no = cleanStr(p.data && p.data.no); if (/^[A-Za-z0-9-]{1,20}$/.test(no)) return { k: 'bv|' + no, body: JSON.stringify({ action: 'boardView', data: { no: no } }), own: true }; }
   if (p.action === 'materials' && env.KEY) {
     const d = p.data || {}, name = cleanStr(d.name).replace(/\s/g, ''), phone = normPhone(d.phone), c = await getCtx(env);
     const term = name && phone && c ? c.people[await hmac(name + '|' + phone, env.KEY)] : '';
@@ -659,8 +673,8 @@ export default {
       try { ck = await cacheOf(env, p); if (ck) res = await cached(env, ctx, ck.k, TTL[p.action], ck.body); } catch (e) { res = null; }
       if (res === null && ck) { try { res = await coldWait(env, ck.k); } catch (e) { res = null; } }
       if (res === null) {
-        res = await toGas(ck ? ck.body : body);
-        if (ck) ctx.waitUntil((okJson(res) ? cachePut(env, ck.k, res) : env.DB.prepare("DELETE FROM kv WHERE k = ? AND v = ''").bind(ck.k).run()).catch(() => {}));
+        res = await toGas(ck && !ck.own ? ck.body : body);   // 글 보기는 본인 글일 수 있으니 받은 요청 그대로 보낸다
+        if (ck) ctx.waitUntil((keep(ck.k, res) ? cachePut(env, ck.k, res) : env.DB.prepare("DELETE FROM kv WHERE k = ? AND v = ''").bind(ck.k).run()).catch(() => {}));
       }
       if (p.action === 'boardList') res = await boardListAdd(env, p.data || {}, res);
       if (p.action === 'status' && /"ok"\s*:\s*true/.test(res)) {
