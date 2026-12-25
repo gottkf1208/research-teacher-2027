@@ -61,11 +61,13 @@
   }
   function api(action, data, onRetry) {
     if (DEMO) return demoApi(action, data);
-    var max = RETRY[action] || 1, n = 0;
+    var max = RETRY[action] || 1, n = 0, down = false;
     function attempt() {
       n++;
-      // 첫 시도는 Cloudflare 앞단으로, 답이 없으면 다음 시도부터 구글 서버로 바로 보낸다
-      return once(action, data, 25000, n > 1 && API2 ? API2 : API).catch(function (e) {
+      // 앞단(Cloudflare)이 바쁘다고 답하면 앞단에 한 번 더 묻고, 그래도 안 되거나 아예 닿지 못하면 구글 서버로 보낸다
+      //  (몰릴 때 모두가 한꺼번에 구글 서버로 넘어가 그쪽까지 막히지 않게)
+      return once(action, data, 25000, API2 && (down || n > 2) ? API2 : API).catch(function (e) {
+        if (e instanceof TypeError) down = true;
         if (n >= max && !(API2 && n === 1 && e instanceof TypeError)) throw e;   // 앞단에 아예 닿지 못했으면 글쓰기도 구글 서버로 한 번 더 보낸다
         var waitMs = Math.min(1200 * Math.pow(1.8, n - 1), 9000) * (0.6 + Math.random() * 0.8);
         if (onRetry) onRetry(n, max);
