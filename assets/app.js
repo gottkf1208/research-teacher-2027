@@ -284,8 +284,7 @@
       '<div class="hpop-b"><p class="apop-lead">연수원 홈페이지 신청은 끝났지만, 미입금·취소로 생긴 자리에 추가 신청을 받고 있어요.</p><div class="hpop-g">' +
       '<dl><dt>연수 기간</dt><dd>' + terms.map(function (t) { return '<span><em>' + esc(t) + '</em>2027. ' + esc(termRange(t)) + '</span>'; }).join('') + '<span class="sub">매일 13:00~18:00 · 실시간 Zoom · 15시간 직무연수</span></dd></dl>' +
       '<dl><dt>연수비</dt><dd>100,000원</dd></dl>' +
-      '<dl class="apop-how"><dt>신청 방법</dt><dd><p>카카오톡 채널 <strong>27연구하는교사되기</strong> 1:1 채팅으로 아래 내용을 보내 주세요.<span class="sub">QR을 휴대폰 카메라로 찍으면 채널이 바로 열려요.</span></p><img class="apop-qr" src="assets/img/qr-kakao.webp" alt="카카오톡 채널 27연구하는교사되기 QR 코드" width="520" height="520"></dd></dl>' +
-      '<dl><dt>보낼 내용</dt><dd>희망 기수, 성명, 생년월일, 전공, 소속 학교, 소속 교육청, 휴대폰 번호, 이메일, NEIS 개인번호</dd></dl>' +
+      '<dl class="apop-how"><dt>신청 방법</dt><dd><p>카카오톡 채널 <strong>27연구하는교사되기</strong> 1:1 채팅으로 신청해 주세요.<span class="sub">QR을 휴대폰 카메라로 찍으면 채널이 바로 열려요.</span></p><img class="apop-qr" src="assets/img/qr-kakao.webp" alt="카카오톡 채널 27연구하는교사되기 QR 코드" width="520" height="520"></dd></dl>' +
       '</div><p class="apop-note">신청을 확인한 뒤 입금 계좌와 기한을 채널로 안내해 드려요. 남은 자리가 차면 마감돼요.</p></div>' +
       '<footer><button type="button" class="apop-today">오늘 하루 보지 않기</button><a class="btn kakao" href="' + KAKAO_CH + '" target="_blank" rel="noopener"><i class="xi-kakaotalk"></i>카카오톡 채널로 신청하기</a></footer>';
     document.body.appendChild(d);
