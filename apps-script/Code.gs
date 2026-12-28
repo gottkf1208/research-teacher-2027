@@ -324,6 +324,8 @@ function statusOut_(name, phone, a, idx, info, reqRows, postRows) {
     }),
     attendance: a ? (attendanceOf_(name, phone, a) || null) : null
   };
+  // 이수정보 확인 화면에 보여 줄 연수원 명단 값. 본인 이름·번호로 조회한 사람에게만 가고, 이수정보를 내면 더는 싣지 않는다
+  if (a && !info) out.roster = { term: clean_(a['기수']), birth: normBirth_(a['생년월일']), sido: normSido_(a['소속청']), school: clean_(a['소속학교']), neis: clean_(a['NEIS 번호']).toUpperCase(), email: clean_(a['이메일']) };
   if (a && a['입금일'] && a['상태'] !== '취소' && (a['상태'] || '신청') !== '대기') {
     var term = clean_(a['기수']), per = String(s['연수기간_' + term] || '');
     out.links = { zoom: s['줌링크_' + term] || '', kakao: s['오픈카톡_' + term] || '' };
@@ -1507,9 +1509,9 @@ function mailCtx_() {
 // ───── 2027 업그레이드: 새 시트·설정·FAQ(쿼카 챗봇 지식) 채우기. 여러 번 실행해도 안전 ─────
 // [분류, 질문, 답변, 키워드, 공개(Y/N)] 2026 자료 전수 검토 + 2026-11-19 운영 규정 확정본. {입금계좌}처럼 중괄호는 설정 시트 값으로 바뀐다
 var FAQ_2027 = [
-  ["신청·대상", "신청은 어디서, 언제 하나요?", "서울대학교 사범대학 교육연수원 홈페이지(cite.snu.ac.kr)에 로그인한 뒤 [일반연수신청]에서 원하는 기수를 골라 신청해 주세요. 1기는 12월 14일(월) 10:00부터 12월 18일(금) 18:00까지, 2기는 12월 21일(월) 10:00부터 12월 25일(금) 18:00까지 신청할 수 있어요. 이 사이트는 신청한 뒤의 안내·출석·서류를 위한 곳이에요.", "신청 어디 접수 홈페이지 수강신청 등록 기간 언제", "Y"],
-  ["신청·대상", "마감됐는데 추가로 신청할 수 있나요?", "마감 뒤에는 추가 신청을 받지 않아요. 메일이나 전화로 따로 신청하실 수 없고, 운영팀이 따로 대기 명단을 받지도 않아요. 연수원 홈페이지 신청 화면에 대기 접수가 열려 있으면 거기서만 대기로 접수할 수 있어요.", "마감 추가 신청 증원 늦게 공문 놓쳤 자리 인원", "Y"],
-  ["신청·대상", "대기로 신청했어요. 언제 확정되나요?", "입금 마감일(1·2기 모두 2026년 12월 31일(목))까지 입금하지 않은 자리나 취소 자리가 생기면 연수원 홈페이지 대기 순서대로 확정 문자를 드려요. 문자를 받지 못했다면 아직 자리가 나지 않은 것이라 따로 문의하지 않으셔도 돼요. 대기는 연수원 홈페이지에서만 받고, 메일이나 전화로는 받지 않아요.", "대기 순번 대기자 확정 언제 연락", "Y"],
+  ["신청·대상", "신청은 어디서, 언제 하나요?", "서울대학교 사범대학 교육연수원 홈페이지(cite.snu.ac.kr)에 로그인한 뒤 [일반연수신청]에서 원하는 기수를 골라 신청해 주세요. 연수원 홈페이지 신청은 1기 12월 18일(금), 2기 12월 25일(금)에 마감됐어요. 지금은 미입금·취소로 생긴 자리에 한해 카카오톡 채널 \"27연구하는교사되기\" 1:1 채팅으로 추가 신청을 받고 있어요. 이 사이트는 신청한 뒤의 안내·출석·서류를 위한 곳이에요.", "신청 어디 접수 홈페이지 수강신청 등록 기간 언제", "Y"],
+  ["신청·대상", "마감됐는데 추가로 신청할 수 있나요?", "네, 받고 있어요. 연수원 홈페이지 신청은 끝났지만 미입금·취소로 자리가 생겨 1·2기 모두 추가 신청을 받아요. 카카오톡 채널 \"27연구하는교사되기\"(pf.kakao.com/_fxgxaeX) 1:1 채팅으로 희망 기수, 성명, 생년월일, 전공, 소속 학교, 소속 교육청, 휴대폰 번호, 이메일, NEIS 개인번호를 보내 주세요. 확인한 뒤 입금 계좌와 기한을 채널로 안내해 드려요. 남은 자리가 차면 마감돼요.", "마감 추가 신청 추가모집 증원 늦게 공문 놓쳤 자리 인원 카카오톡 채널", "Y"],
+  ["신청·대상", "대기로 신청했어요. 언제 확정되나요?", "입금 마감일(1·2기 모두 2026년 12월 31일(목))까지 입금하지 않은 자리나 취소 자리가 생기면 연수원 홈페이지 대기 순서대로 확정 문자를 드려요. 문자를 받지 못했다면 아직 자리가 나지 않은 것이라 따로 문의하지 않으셔도 돼요. 연수원 홈페이지 신청이 끝난 뒤의 추가 신청은 카카오톡 채널 1:1 채팅으로 받고 있어요.", "대기 순번 대기자 확정 언제 연락", "Y"],
   ["신청·대상", "3기나 추가 기수는 없나요?", "2027년은 1기(1/25~27)와 2기(2/2~4) 두 번만 열어요. 추가 기수 계획은 없어요.", "3기 추가 개설 다음 기수 또 열", "Y"],
   ["신청·대상", "유치원 교사도 신청할 수 있나요?", "네, 신청할 수 있어요. 2027년 연수 대상은 유·초·중·고 교원이에요. 다만 강의 사례는 초·중·고 수업 중심이라는 점은 미리 알아 두세요.", "유치원 병설 유아 대상 자격", "Y"],
   ["신청·대상", "교감·교장, 기간제 교사, 휴직 중인 교사도 들을 수 있나요?", "학교 관리자(교감·교장)와 기간제 교사는 신청할 수 있어요. 이수 처리를 하려면 NEIS 개인번호가 있어야 해요. 휴직 중이거나 교육전문직인 경우는 Q&A 게시판에 먼저 남겨 주세요.", "교감 교장 관리자 기간제 휴직 장학사 전문직 자격 대상 기간제도", "Y"],
@@ -1523,7 +1525,7 @@ var FAQ_2027 = [
   ["입금", "입금했는데 입금 안내 문자가 또 왔어요.", "입금이 확인되면 운영 사이트 명단에 올라가고, 그때부터 내 현황 조회가 열려요. 반영까지 하루 이틀 걸릴 수 있어요. 이틀이 지나도 조회가 안 되면 Q&A 게시판에 입금일과 입금자명을 남겨 주세요.", "입금했 입금확인 입금완료 보냈는데 확인됐 문자 또 누락 미입금 납부했", "Y"],
   ["입금", "입금자 이름을 다르게 보냈어요.", "Q&A 게시판에 비공개 글로 입금일, 입금자명, 금액을 남겨 주세요. 확인되면 명단에 올라가서 내 현황 조회가 열려요. 입금할 때는 신청자 본인 이름 뒤에 휴대폰 뒷 4자리를 붙여 주세요(예: 홍길동1234).", "입금자명 입금자 다른 이름 가족 배우자 명의 잘못", "Y"],
   ["입금", "학교 카드나 학교 회계로 결제할 수 있나요?", "개인 계좌이체만 받아요. 카드 결제와 학교 회계에서 직접 보내는 이체는 받지 않아요. 학교에서 연수비를 지원받는 경우에는 먼저 본인이 입금한 뒤 납입증명서를 학교에 내는 방식으로 진행해 주세요.", "카드 학교 회계 법인카드 결제 지원 품의", "Y"],
-  ["입금", "기한 안에 입금을 못 했어요.", "입금 마감일은 1·2기 모두 2026년 12월 31일(목)이에요. 마감일까지 입금하지 않으면 신청이 자동으로 취소되고, 자리는 연수원 홈페이지 대기자에게 넘어가요. 마감 뒤에 들어온 입금은 확인 후 돌려 드려요.", "입금 마감 기한 늦게 못 했 지났", "Y"],
+  ["입금", "기한 안에 입금을 못 했어요.", "입금 마감일은 1·2기 모두 2026년 12월 31일(목)이에요. 마감일까지 입금하지 않으면 신청이 자동으로 취소되고, 자리는 추가 신청하신 분께 넘어가요. 마감 뒤에 들어온 입금은 확인 후 돌려 드려요.", "입금 마감 기한 늦게 못 했 지났", "Y"],
   ["입금", "실수로 두 번 입금했어요.", "Q&A·환불 > 환불 요청에 \"중복 입금\"이라고 적어 남겨 주세요. 한 번 분은 돌려 드려요.", "두 번 중복 입금 이중", "Y"],
   ["서류", "납입증명서, 현금영수증, 이수증은 각각 어디서 받나요?", "세 가지는 받는 곳이 달라요. 납입증명서는 이 사이트 내 현황 조회에서 바로 출력해요. 현금영수증은 국세청 홈택스에서 조회해요. 이수증은 연수가 끝난 뒤 서울대 사범대 교육연수원 홈페이지에서 출력해요.", "영수증 이수증 납입증명서 서류 발급 어디 증빙", "Y"],
   ["서류", "연수비 납입증명서가 필요해요.", "내 현황 조회에서 이름과 휴대폰 뒷 4자리로 확인한 뒤 [증명서 보기·인쇄]를 눌러 바로 인쇄하거나 PDF로 저장해 주세요. 입금이 확인된 분은 언제든 뽑을 수 있어서 따로 요청하지 않으셔도 돼요.", "납입증명서 납입증명서 영수증 증빙 출력 학교 제출 서류 메일", "Y"],
@@ -1797,8 +1799,10 @@ function report_() {
 //  · Cloudflare가 받아 적은 출석 줄은 1분마다, 그리고 출석 시트를 읽기 직전에 가져와 '출석' 시트에 옮긴다
 //  · 주소와 열쇠는 스크립트 속성 CF_URL, CF_KEY에만 둔다
 function cfConf_() { var p = PropertiesService.getScriptProperties(); return { url: p.getProperty('CF_URL'), key: p.getProperty('CF_KEY') }; }
+var CFH_ = {};   // 한 번 실행하는 동안 같은 사람의 해시를 다시 계산하지 않는다
 function cfHash_(text, key) {
-  return Utilities.computeHmacSha256Signature(text, key, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('').slice(0, 32);
+  var m = CFH_[text]; if (m) return m;
+  return (CFH_[text] = Utilities.computeHmacSha256Signature(text, key, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('').slice(0, 32));
 }
 function cfCall_(c, path, payload) {
   var r = UrlFetchApp.fetch(c.url + path, { method: 'post', contentType: 'application/json', headers: { 'X-Key': c.key }, payload: JSON.stringify(payload), muteHttpExceptions: true });
@@ -1812,7 +1816,7 @@ function cfPush_() {
     var v = ctx.people[k];
     if (v.indexOf('|w') < 0 && v.indexOf('|t') < 0 && v.indexOf('|p') > 0) people[cfHash_(k, c.key)] = v.split('|')[0];
   });
-  return cfCall_(c, '/push', { ctx: { people: people, days: ctx.days, zoom: ctx.zoom, before: ctx.before, outBefore: ctx.outBefore, test: ctx.test }, stale: true });
+  return cfCall_(c, '/push', { ctx: { people: people, days: ctx.days, zoom: ctx.zoom, before: ctx.before, outBefore: ctx.outBefore, test: ctx.test }, info: cfInfoCtx_(c), stale: true });
 }
 function cfPull_() {
   var c = cfConf_(); if (!c.url || !c.key) return 0;
@@ -1896,16 +1900,194 @@ function cfStatusPush_() {
   res.sent = sent; res.people = Object.keys(now).length - 1;
   return res;
 }
-// 1분마다: 출석 줄 가져오기. 명단과 내 현황 묶음은 바뀌었을 때와 5분마다 다시 보낸다
-function cfTick() {
-  try { cfPull_(); } catch (e) {}
-  var p = PropertiesService.getScriptProperties();
-  if (p.getProperty('CF_DIRTY') === '1' || new Date().getMinutes() % 5 === 0) {
-    p.deleteProperty('CF_DIRTY');
-    try { cfPush_(); } catch (e) {}
-    try { cfStatusPush_(); } catch (e) {}
-    try { kakaoWatch_(); } catch (e) {}
+// 이수정보 입력은 Cloudflare가 먼저 받아 암호문으로 담아 둔다(마지막 날 수백 명이 한꺼번에 내도 줄 서지 않게).
+//  · 여기서는 그 줄을 가져와 풀어서 '이수정보' 시트에 옮겨 적는다. 옮긴 줄은 Cloudflare에서 지워진다
+//  · 검사에 필요한 값(나이스번호 형식, 마감, 시도 목록, 명단 해시)은 cfPush_가 함께 보낸다
+function cfUnseal_(b64, key, gen, secret) {
+  var A = Utilities.MacAlgorithm.HMAC_SHA_512;
+  var k = Utilities.computeHmacSignature(A, Utilities.newBlob('enc|' + key).getBytes(), Utilities.newBlob(secret).getBytes());
+  var data = Utilities.base64Decode(b64), out = [];
+  for (var i = 0, b = 0; i < data.length; i += 64, b++) {
+    var ks = Utilities.computeHmacSignature(A, Utilities.newBlob(gen + '|' + b).getBytes(), k);
+    for (var j = 0; j < 64 && i + j < data.length; j++) out.push(data[i + j] ^ ks[j]);
   }
+  return Utilities.newBlob(out).getDataAsString();
+}
+function cfInfoCtx_(c) {
+  var s = settings_(), all = {}, had = {}, close = 0;
+  var d = toDate_(s['이수정보마감']);
+  if (d) { d = new Date(d.getTime()); d.setHours(23, 59, 59); close = d.getTime(); }
+  rows_('신청자').forEach(function (r) {
+    var name = clean_(r['성명']).replace(/\s/g, ''), ph = normPhone_(r['연락처']);
+    if (name && ph) all[cfHash_(name + '|' + ph, c.key)] = 1;
+  });
+  rows_('이수정보').forEach(function (r) {
+    var name = clean_(r['성명']), ph = normPhone_(r['휴대폰']);
+    if (name && ph) had[cfHash_(name + '|' + ph, c.key)] = 1;
+  });
+  // 게시판 글·환불 요청·셀프신청도 Cloudflare가 먼저 받는다: 마감, 환불 사유 목록, 지금까지 매긴 글번호
+  var reqClose = 0, rd = toDate_(s['셀프신청마감']), seq = { Q: 0, F: 0 };
+  if (rd) { rd = new Date(rd.getTime()); rd.setHours(23, 59, 59); reqClose = rd.getTime(); }
+  rows_('게시판').forEach(function (r) {
+    var k = r['게시판'] === '환불요청' ? 'F' : 'Q', m = /^[QF](\d+)$/.exec(clean_(r['글번호']));
+    seq[k] = Math.max(seq[k] + 1, m && clean_(r['글번호'])[0] === k ? Number(m[1]) : 0);
+  });
+  return { re: s['나이스번호형식'] || '^[A-Za-z0-9]{5,15}$', close: close, all: all, had: had, sido: SIDO, alias: SIDO_ALIAS, reqClose: reqClose, reasons: REFUND_REASONS, seq: seq };
+}
+function infoApply_(list) {
+  if (!list.length) return 0;
+  var sh = sheet_('이수정보'), data = sh.getDataRange().getValues(), at = {}, who = {}, add = [], addAt = {}, up = {}, upN = 0;
+  for (var i = 1; i < data.length; i++) { var k0 = clean_(data[i][2]) + '|' + normPhone_(data[i][4]); if (!at[k0]) at[k0] = { row: i + 1, count: Number(data[i][10] || 0) }; }
+  rows_('신청자').forEach(function (r) {
+    var k1 = clean_(r['성명']).replace(/\s/g, '') + '|' + normPhone_(r['연락처']);
+    if (!who[k1]) who[k1] = r;
+  });
+  list.forEach(function (x) {
+    var key = x.name + '|' + x.phone, ap = who[key] || null, old = at[key];
+    var term = ap ? clean_(ap['기수']) : x.term;
+    var mk = function (count) { return [new Date(x.at), term, x.name, "'" + x.birth, "'" + x.phone, x.sido, x.school, "'" + x.neis, x.email, ap ? 'O' : '명단없음', count]; };
+    if (old) { old.count++; if (!up[old.row]) upN++; up[old.row] = mk(old.count); }
+    else if (addAt[key] !== undefined) { var c = Number(add[addAt[key]][10] || 0) + 1; add[addAt[key]] = mk(c); }
+    else { addAt[key] = add.length; add.push(mk(0)); }
+  });
+  var rowsUp = Object.keys(up).map(Number).sort(function (p, q) { return p - q; });
+  if (upN > 20) {
+    // 고칠 줄이 많으면 한 줄씩 쓰지 않고 그 구간을 한 번에 쓴다(안 바뀐 줄은 있던 값 그대로, 글자 칸은 글자로)
+    var txt = function (v) { if (v instanceof Date) v = Utilities.formatDate(v, 'Asia/Seoul', 'yyyy-MM-dd'); v = String(v === null || v === undefined ? '' : v); return v === '' ? '' : "'" + v; };
+    var lo = rowsUp[0], hi = rowsUp[rowsUp.length - 1], block = [];
+    for (var r = lo; r <= hi; r++) {
+      var d = data[r - 1];
+      block.push(up[r] || [d[0], d[1], d[2], txt(d[3]), txt(d[4]), d[5], d[6], txt(d[7]), d[8], d[9], d[10]]);
+    }
+    sh.getRange(lo, 1, block.length, 11).setValues(block);
+  } else rowsUp.forEach(function (r) { sh.getRange(r, 1, 1, 11).setValues([up[r]]); });
+  if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, add[0].length).setValues(add);
+  return list.length;
+}
+function cfInfoPull_() {
+  var c = cfConf_(); if (!c.url || !c.key) return 0;
+  var p = PropertiesService.getScriptProperties(), n = 0, T = { fetch: 0, unseal: 0, lock: 0, apply: 0, flush: 0 }, t0 = Date.now(), t;
+  for (var round = 0; round < 6; round++) {
+    var done = Number(p.getProperty('CF_INFO_DONE') || 0);
+    t = Date.now();
+    var res = cfCall_(c, '/pullinfo', { done: done }), rows = res.rows || [];
+    T.fetch += Date.now() - t;
+    if (res.stale) p.setProperty('CF_DIRTY', '1');   // 누군가 글·요청을 냈다: 내 현황 묶음을 바로 다시 보낸다
+    if (!rows.length) break;
+    var list = [], bad = [];
+    t = Date.now();
+    rows.forEach(function (r) {   // 푸는 데 시간이 걸리므로 잠금 밖에서 푼다(그동안 게시판 글 등이 기다리지 않게)
+      try { var x = JSON.parse(cfUnseal_(r.v, r.k, r.ts, c.key)); if (!x.name || !x.phone) throw new Error('빈 값'); x.at = r.ts; list.push(x); }
+      catch (e) { bad.push(r); }
+    });
+    T.unseal += Date.now() - t; t = Date.now();
+    var lock = LockService.getScriptLock(), had = lock.hasLock();
+    if (!had && !lock.tryLock(15000)) break;
+    T.lock += Date.now() - t;
+    try {
+      if (Number(p.getProperty('CF_INFO_DONE') || 0) !== done) continue;   // 그사이 다른 실행이 옮겼으면 다시 받아 온다
+      bad.forEach(function (r) { try { p.setProperty('CF_INFO_BAD_' + r.id, JSON.stringify(r)); } catch (e2) {} });   // 못 푼 줄은 버리지 않고 따로 남긴다
+      t = Date.now();
+      infoApply_(list);
+      T.apply += Date.now() - t; t = Date.now();
+      SpreadsheetApp.flush();
+      T.flush += Date.now() - t;
+      p.setProperty('CF_INFO_DONE', String(rows[rows.length - 1].id));
+      n += list.length;
+    } finally { if (!had) lock.releaseLock(); }
+  }
+  if (n) bust_();
+  if (Date.now() - t0 > 8000) console.log('cfInfoPull n=' + n + ' rounds=' + round + ' ' + JSON.stringify(T));   // 오래 걸린 때만 어디서 걸렸는지 남긴다
+  return n;
+}
+// Cloudflare가 먼저 받아 둔 게시판 글·환불 요청·셀프신청을 가져와 시트에 옮겨 적는다(줄 모양은 boardWrite_, submitRequest_와 같다)
+function subApply_(list) {
+  if (!list.length) return 0;
+  var who = {}, seen = {}, board = [], req = [], mails = [];
+  rows_('신청자').forEach(function (r) {
+    var k1 = clean_(r['성명']).replace(/\s/g, '') + '|' + normPhone_(r['연락처']);
+    if (!who[k1]) who[k1] = r;
+  });
+  // 같은 줄을 두 번 옮기지 않게: 이미 시트에 있는 번호+휴대폰은 건너뛴다
+  sheet_('게시판').getDataRange().getValues().forEach(function (r) { seen['b|' + clean_(r[1]) + '|' + normPhone_(r[6])] = 1; });
+  sheet_('셀프신청').getDataRange().getValues().forEach(function (r) { seen['r|' + clean_(r[1]) + '|' + normPhone_(r[4])] = 1; });
+  list.forEach(function (x) {
+    var a = who[x.name.replace(/\s/g, '') + '|' + x.phone] || null, sk = (x.kind === 'request' ? 'r|' : 'b|') + x.no + '|' + x.phone;
+    if (seen[sk]) return;
+    seen[sk] = 1;
+    if (x.kind === 'request') {
+      req.push([new Date(x.ts), x.no, x.type, x.name, "'" + x.phone, a ? a['기수'] : clean_(x.fromTerm), '', clean_(x.receipt) ? "'" + clean_(x.receipt) : '', clean_(x.memo), '접수', a ? '' : '신청자 명단에서 찾지 못함', '']);
+    } else {
+      var term = a ? a['기수'] : clean_(x.term);
+      board.push([new Date(x.ts), x.no, x.board, x.title, x.content, x.name, "'" + x.phone, term, x.pub ? 'Y' : 'N', x.reason || '', '접수', '', '', a ? '' : '신청자 명단에서 찾지 못함', x.email || '']);
+      if (x.board === '환불요청') mails.push({ no: x.no, name: x.name, phone: x.phone, email: x.email, reason: x.reason, term: term });
+    }
+  });
+  [['게시판', board], ['셀프신청', req]].forEach(function (y) {
+    if (!y[1].length) return;
+    var sh = sheet_(y[0]); sh.getRange(sh.getLastRow() + 1, 1, y[1].length, y[1][0].length).setValues(y[1]);
+  });
+  mails.forEach(function (m) { queueBoardMail_('환불 접수', m); });
+  return board.length + req.length;
+}
+function cfSubPull_() {
+  var c = cfConf_(); if (!c.url || !c.key) return 0;
+  var p = PropertiesService.getScriptProperties(), n = 0;
+  for (var round = 0; round < 4; round++) {
+    var done = Number(p.getProperty('CF_SUB_DONE') || 0);
+    var rows = cfCall_(c, '/pullsub', { done: done }).rows || [];
+    if (!rows.length) break;
+    var list = [], bad = [];
+    rows.forEach(function (r) {
+      try { var x = JSON.parse(cfUnseal_(r.v, r.k, r.ts, c.key)); if (!x.name || !x.phone) throw new Error('빈 값'); x.ts = r.ts; x.no = r.no; x.kind = r.kind; list.push(x); }
+      catch (e) { bad.push(r); }
+    });
+    var lock = LockService.getScriptLock(), had = lock.hasLock();
+    if (!had && !lock.tryLock(15000)) break;
+    try {
+      if (Number(p.getProperty('CF_SUB_DONE') || 0) !== done) continue;
+      bad.forEach(function (r) { try { p.setProperty('CF_SUB_BAD_' + r.id, JSON.stringify(r)); } catch (e2) {} });
+      subApply_(list);
+      SpreadsheetApp.flush();
+      p.setProperty('CF_SUB_DONE', String(rows[rows.length - 1].id));
+      n += list.length;
+    } finally { if (!had) lock.releaseLock(); }
+  }
+  if (n) { p.setProperty('CF_DIRTY', '1'); bust_(); }   // 옮겼으면 내 현황 묶음과 글번호를 바로 다시 보낸다
+  return n;
+}
+// 연수하는 날 낮(12~19시)에만 true. 이때만 1분마다 출석 줄을 가져온다
+function cfLive_() {
+  var cache = CacheService.getScriptCache(), per = cache.get('cfPeriods');
+  if (per === null) {
+    var s = settings_();
+    per = Object.keys(s).filter(function (k) { return k.indexOf('연수기간_') === 0; }).map(function (k) { return String(s[k] || ''); }).join(',');
+    try { cache.put('cfPeriods', per, 600); } catch (e) {}
+  }
+  var now = new Date(), day = Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd'), hour = Number(Utilities.formatDate(now, 'Asia/Seoul', 'H'));
+  if (hour < 12 || hour > 19) return false;
+  return per.split(',').some(function (x) { var a = x.split('~'); return a.length === 2 && day >= a[0].trim() && day <= a[1].trim(); });
+}
+// 1분마다 깨어나지만, 연수하는 날 낮이 아니면 5분에 한 번만 일한다(하루 실행 시간 한도를 아끼려고).
+//  · 출석 줄·이수정보 줄 가져오기: 연수 중 1분, 평소 5분
+//  · 명단과 내 현황 묶음 보내기: 바뀌었을 때, 그리고 연수 중 5분·평소 15분마다
+function cfTick() {
+  var p = PropertiesService.getScriptProperties(), min = new Date().getMinutes(), live = false, t0 = Date.now(), log = [];
+  var step = function (name, fn) { var t = Date.now(), r = ''; try { r = fn(); } catch (e) { r = 'ERR ' + e; } log.push(name + '=' + (Date.now() - t) + 'ms' + (r && typeof r !== 'object' ? '(' + r + ')' : '')); };
+  try { live = cfLive_(); } catch (e) {}
+  var dirty = p.getProperty('CF_DIRTY') === '1';
+  if (!live && !dirty && min % 5 !== 0) return;
+  step('pull', cfPull_);
+  step('info', cfInfoPull_);
+  step('sub', cfSubPull_);
+  dirty = dirty || p.getProperty('CF_DIRTY') === '1';
+  if (dirty || min % (live ? 5 : 15) === 0) {
+    p.deleteProperty('CF_DIRTY');
+    step('push', cfPush_);
+    step('status', cfStatusPush_);
+  }
+  if (dirty || min % 5 === 0) step('kakao', kakaoWatch_);
+  if (Date.now() - t0 > 8000) console.log('cfTick ' + log.join(' '));   // 오래 걸린 때만 어디서 걸렸는지 실행 기록에 남긴다
 }
 function cfInstall() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'cfTick') ScriptApp.deleteTrigger(t); });
@@ -2008,7 +2190,7 @@ function makeTestAccount() {
 //  · 답하지 못한 질문이 새로 생기면 5분 안에 운영자 메일로 알린다(30분에 한 통, 질문 내용은 메일에 싣지 않는다)
 function kakaoLog_(p) {
   var c = cfConf_(); if (!c.url || !c.key) throw new Error('Cloudflare 연결 설정(CF_URL, CF_KEY)이 없어요.');
-  var out = cfCall_(c, '/kakao/log', { done: p.done || [], undo: !!p.undo });
+  var out = cfCall_(c, '/kakao/log', { done: p.done || [], undo: !!p.undo, reply: p.reply || null });
   try { CacheService.getScriptCache().put('kakaoOpen', String(out.open || 0), 120); } catch (e) {}
   out.channel = settings_()['카카오채널'] || '';
   return out;

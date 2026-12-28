@@ -61,11 +61,13 @@
   }
   function api(action, data, onRetry) {
     if (DEMO) return demoApi(action, data);
-    var max = RETRY[action] || 1, n = 0;
+    var max = RETRY[action] || 1, n = 0, down = false;
     function attempt() {
       n++;
-      // 첫 시도는 Cloudflare 앞단으로, 답이 없으면 다음 시도부터 구글 서버로 바로 보낸다
-      return once(action, data, 25000, n > 1 && API2 ? API2 : API).catch(function (e) {
+      // 앞단(Cloudflare)이 바쁘다고 답하면 앞단에 한 번 더 묻고, 그래도 안 되거나 아예 닿지 못하면 구글 서버로 보낸다
+      //  (몰릴 때 모두가 한꺼번에 구글 서버로 넘어가 그쪽까지 막히지 않게)
+      return once(action, data, 25000, API2 && (down || n > 2) ? API2 : API).catch(function (e) {
+        if (e instanceof TypeError) down = true;
         if (n >= max && !(API2 && n === 1 && e instanceof TypeError)) throw e;   // 앞단에 아예 닿지 못했으면 글쓰기도 구글 서버로 한 번 더 보낸다
         var waitMs = Math.min(1200 * Math.pow(1.8, n - 1), 9000) * (0.6 + Math.random() * 0.8);
         if (onRetry) onRetry(n, max);
@@ -191,7 +193,7 @@
   // ───────── 홈 ─────────
   function renderHome() {
     document.body.classList.add('is-home');
-    $('#hero').innerHTML = '<section class="home-hero">' + ORBS + '<div class="wrap"><div class="hh-text"><p class="eyebrow"><span class="chip">교원 직무연수</span>서울대학교 사범대학 교육연수원</p><h1>연구하는 교사되기 <em>2027</em></h1><p class="lead">교사를 위한 현장 교육 연구 실천의 방법과 실제</p><div class="hh-tags" id="hhTags"></div><div class="hh-btns"><a class="btn navy" href="#/attend"><i class="xi-check-circle-o"></i>출석체크</a><a class="btn line" href="#/schedule"><i class="xi-calendar-check"></i>강의 시간표</a><button type="button" class="btn line" id="hbNotice"><i class="xi-bell-o"></i>공지사항</button><button type="button" class="btn line" id="hbGlance"><i class="xi-list"></i>한눈에 보기</button></div></div>' +
+    $('#hero').innerHTML = '<section class="home-hero">' + ORBS + '<div class="wrap"><div class="hh-text"><p class="eyebrow"><span class="chip">교원 직무연수</span>서울대학교 사범대학 교육연수원</p><h1>연구하는 교사되기 <em>2027</em></h1><p class="lead">교사를 위한 현장 교육 연구 실천의 방법과 실제</p><div class="hh-tags" id="hhTags"></div><div class="hh-btns"><a class="btn navy" href="#/attend"><i class="xi-check-circle-o"></i>출석체크</a><a class="btn line" href="#/schedule"><i class="xi-calendar-check"></i>강의 시간표</a><button type="button" class="btn line" id="hbNotice"><i class="xi-bell-o"></i>공지사항</button><button type="button" class="btn line" id="hbGlance"><i class="xi-list"></i>한눈에 보기</button><button type="button" class="btn kakao" id="hbAdd" hidden><i class="xi-kakaotalk"></i>추가 신청</button></div></div>' +
       '<div class="hh-stage"><i class="spk s1"></i><i class="spk s2"></i><i class="spk s3"></i><i class="spk s4"></i><div class="hh-say" id="hhSay" aria-live="polite"></div>' +
       qkHead('snu', 'q1', '서울대 쿼카') + '' +
       qkHead('researcher', 'q2', '연구원 쿼카') + '' +
@@ -202,6 +204,7 @@
     qkBind($('#hero'));
     $('#hbNotice').onclick = function () { loadContent().then(popNotice); };
     $('#hbGlance').onclick = function () { loadContent().then(popGlance); };
+    $('#hbAdd').onclick = function () { loadContent().then(function () { popAdd(); }); };
     var v = $('#view');
     v.innerHTML = '<div class="loading">불러오는 중…</div>';
     loadContent().then(function () {
@@ -250,6 +253,7 @@
         '<section class="hcard"><header><h3><i class="xi-calendar-check"></i>강의 시간표</h3><a href="#/schedule">크게 보기<i class="xi-angle-right-min"></i></a></header><div class="hcard-b" id="homeTT"></div></section>' +
         '<section class="poster-sec">' + posterHtml() + '</section>';
       renderSchedule($('#homeTT'), true);
+      if (addOpen().length) { $('#hbAdd').hidden = false; popAdd(true); }
     }).catch(showLoadError);
     window.scrollTo(0, 0);
   }
@@ -265,6 +269,32 @@
     $$('a', d).forEach(function (a) { a.addEventListener('click', close); });
     d.showModal();
   }
+  // 추가 신청 안내 팝업 (2026-12-26): 연수원 신청은 끝났고, 미입금·취소로 남은 자리를 카카오톡 채널로 받는다.
+  // 기수별로 연수 시작 전날까지만 보이고, 두 기수 모두 지나면 팝업과 버튼이 사라진다.
+  var KAKAO_CH = 'https://pf.kakao.com/_fxgxaeX', ADD_KEY = 'snu27_addpop', addShown = false;
+  function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function addOpen() { var today = ymd(new Date()); return C.terms.filter(function (t) { var d = termDays(t); return d.length && today < d[0].date; }); }
+  function popAdd(auto) {
+    var terms = addOpen(); if (!terms.length) return;
+    if (auto) { if (addShown || document.querySelector('dialog[open]')) return; try { if (localStorage.getItem(ADD_KEY) === ymd(new Date())) return; } catch (e) {} }
+    addShown = true;
+    var d = document.createElement('dialog'); d.className = 'hpop apop';
+    d.innerHTML = '<button type="button" class="hpop-x" aria-label="닫기">×</button>' +
+      '<div class="apop-top" tabindex="-1" autofocus><img src="assets/img/qk-snu.webp" alt="" width="640" height="682"><div><span class="chip">추가 신청</span><h3>남은 자리,<br>카카오톡 채널로 신청 받아요</h3></div></div>' +
+      '<div class="hpop-b"><p class="apop-lead">연수원 홈페이지 신청은 끝났지만, 미입금·취소로 생긴 자리에 추가 신청을 받고 있어요.</p><div class="hpop-g">' +
+      '<dl><dt>연수 기간</dt><dd>' + terms.map(function (t) { return '<span><em>' + esc(t) + '</em>2027. ' + esc(termRange(t)) + '</span>'; }).join('') + '<span class="sub">매일 13:00~18:00 · 실시간 Zoom · 15시간 직무연수</span></dd></dl>' +
+      '<dl><dt>연수비</dt><dd>100,000원</dd></dl>' +
+      '<dl class="apop-how"><dt>신청 방법</dt><dd><p>카카오톡 채널 <strong>27연구하는교사되기</strong> 1:1 채팅으로 신청해 주세요.<span class="sub">QR을 휴대폰 카메라로 찍으면 채널이 바로 열려요.</span></p><img class="apop-qr" src="assets/img/qr-kakao.webp" alt="카카오톡 채널 27연구하는교사되기 QR 코드" width="520" height="520"></dd></dl>' +
+      '</div><p class="apop-note">신청을 확인한 뒤 입금 계좌와 기한을 채널로 안내해 드려요. 남은 자리가 차면 마감돼요.</p></div>' +
+      '<footer><button type="button" class="apop-today">오늘 하루 보지 않기</button><a class="btn kakao" href="' + KAKAO_CH + '" target="_blank" rel="noopener"><i class="xi-kakaotalk"></i>카카오톡 채널로 신청하기</a></footer>';
+    document.body.appendChild(d);
+    var close = function () { if (d.open) d.close(); d.remove(); };
+    $('.hpop-x', d).onclick = close;
+    $('.apop-today', d).onclick = function () { try { localStorage.setItem(ADD_KEY, ymd(new Date())); } catch (e) {} close(); };
+    d.addEventListener('click', function (e) { if (e.target === d) close(); });
+    d.addEventListener('close', function () { d.remove(); });
+    d.showModal();
+  }
   function popNotice() {
     var ns = C.notices.slice(0, 6);
     homePop('공지사항', (ns.length ? '<ul class="hpop-n">' + ns.map(function (n) {
@@ -276,7 +306,7 @@
     var step = function (i) { return C.terms.map(function (t) { var x = (TERM_INFO[t] || [])[i]; return x ? '<span><em>' + esc(t) + '</em>' + esc(x[1]) + '</span>' : ''; }).join(''); };
     homePop('한눈에 보기', '<div class="hpop-g">' +
       row('연수 기간', C.terms.map(function (t) { return '<span><em>' + esc(t) + '</em>' + esc(termRange(t)) + '</span>'; }).join('') + '<span class="sub">매일 13:00~18:00 · 실시간 원격(Zoom)</span>') +
-      row('신청 기간', step(0)) + row('확정 문자', step(1)) + row('입금 마감', step(2)) +
+      row('신청 기간', step(0)) + (addOpen().length ? row('추가 신청', '미입금·취소로 생긴 자리는 카카오톡 채널로 받아요. <a href="' + KAKAO_CH + '" target="_blank" rel="noopener">채널 열기</a>') : '') + row('확정 문자', step(1)) + row('입금 마감', step(2)) +
       row('이수 기준', esc(C.site.criteria)) +
       row('이수정보 마감', '<b>' + esc(infoDue()) + '</b>') +
       row('꼭 확인', '신청한 뒤에는 기수(1기↔2기)를 바꿀 수 없어요.') +
@@ -302,7 +332,7 @@
       row('기수', C.terms.join(' / ')) + row('연수 방식', '실시간 원격(Zoom), 기수별 15시간') +
       row('이수 기준', s.criteria) + (s.fee ? row('연수비', won(s.fee)) : '') +
       '</table><h3 class="sec">이렇게 진행돼요</h3><div class="steps">' +
-      '<div><b>STEP 1</b><strong>연수원 신청·입금</strong>교육연수원 홈페이지에서 신청해요. 1기 12.14.(월) 10:00~12.18.(금) 18:00, 2기 12.21.(월) 10:00~12.25.(금) 18:00. 확정 문자를 받은 뒤 두 기수 모두 12.31.(목)까지 입금해 주세요.</div>' +
+      '<div><b>STEP 1</b><strong>연수원 신청·입금</strong>교육연수원 홈페이지에서 신청해요. 1기 12.14.(월) 10:00~12.18.(금) 18:00, 2기 12.21.(월) 10:00~12.25.(금) 18:00. 확정 문자를 받은 뒤 두 기수 모두 12.31.(목)까지 입금해 주세요. 연수원 홈페이지 신청은 마감됐고, 남은 자리는 <a href="' + KAKAO_CH + '" target="_blank" rel="noopener" style="text-decoration:underline;font-weight:700">카카오톡 채널</a>로 추가 신청을 받아요.</div>' +
       '<div><b>STEP 2</b><strong>이수정보 입력</strong>이 사이트에서 마감 전까지 입력</div>' +
       '<div><b>STEP 3</b><strong>연수 참여·이수</strong>Zoom 출석 80% 이상 → 이수증·나이스 등재(연수원)</div>' +
       '</div><h3 class="sec">꼭 확인해 주세요</h3><table class="info-table">' +
@@ -329,7 +359,7 @@
   }
   function md(d) { var m = String(d).match(/\d+-(\d+)-(\d+)/); return m ? +m[1] + '.' + +m[2] : d; }
   // 신청·확정·입금 일정 (2026-12-09 교육연수원 확정). 바뀌면 여기와 FAQ를 같이 고친다.
-  var termSteps = function (apply, sms, due) { return [['신청 기간', apply, '교육연수원 홈페이지에서 신청해요. 마감 뒤 메일·전화 추가 신청은 받지 않아요'], ['확정 문자', sms, '신청한 휴대폰 번호로 입금 안내와 함께 보내 드려요'], ['입금 마감', due, '입금자명은 이름+휴대폰 뒷 4자리, 개인 계좌이체만 받아요']]; };
+  var termSteps = function (apply, sms, due) { return [['신청 기간', apply, '교육연수원 홈페이지 신청은 마감됐어요. 남은 자리는 카카오톡 채널로 추가 신청을 받아요'], ['확정 문자', sms, '신청한 휴대폰 번호로 입금 안내와 함께 보내 드려요'], ['입금 마감', due, '입금자명은 이름+휴대폰 뒷 4자리, 개인 계좌이체만 받아요']]; };
   var TERM_INFO = { '1기': termSteps('2026.12.14.(월) 10:00 ~ 12.18.(금) 18:00', '2026.12.18.(금) 18:00 이후', '2026.12.31.(목)까지'), '2기': termSteps('2026.12.21.(월) 10:00 ~ 12.25.(금) 18:00', '2026.12.25.(금) 18:00 이후', '2026.12.31.(목)까지') };
   function hmTxt(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); }
   // 강사 사진: 지난번에 받아 둔 것으로 먼저 그리고, 한 번만 새로 받아 바뀐 것을 채운다
@@ -451,16 +481,23 @@
     var termOpts = C.terms.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
     v.innerHTML = '<div class="narrow">' +
       (C.deadlines.request ? '<p class="note" style="text-align:right">셀프 신청 마감 : <b style="color:var(--danger)">' + esc(C.deadlines.request) + '</b></p>' : '') +
-      '<p class="note" style="margin:0 0 24px">수강 취소는 <a href="#/refund" style="color:var(--pink-deep);font-weight:700;text-decoration:underline">환불 요청</a>에서 받아요. 기수 변경은 받지 않아요. 여기서는 현금영수증 번호 수정과 기타 문의만 접수해요.</p>' +
+      '<h3 class="sec">접수 없이 바로 되는 것</h3>' +
+      '<table class="info-table"><tbody>' +
+      '<tr><th>증명서 출력</th><td>납입증명서와 수강 신청 확인서는 <a href="#/status" style="text-decoration:underline;font-weight:700">내 현황 조회</a>에서 바로 PDF로 저장하고 인쇄할 수 있어요. 입금이 확인된 뒤부터 열려요.</td></tr>' +
+      '<tr><th>이수증</th><td>연수가 끝난 뒤 2027년 3월쯤 서울대학교 사범대학 교육연수원 홈페이지에서 출력해요.</td></tr>' +
+      '<tr><th>현금영수증</th><td>따로 신청하지 않아도 신청할 때 쓴 휴대폰 번호로 발급돼요. <b>다른 번호로 받고 싶을 때만</b> 아래에서 접수해 주세요.</td></tr>' +
+      '<tr><th>취소 · 환불</th><td><a href="#/refund" style="text-decoration:underline;font-weight:700">환불 요청</a>에서 받아요. 기수 변경은 받지 않아요.</td></tr>' +
+      '</tbody></table>' +
+      '<h3 class="sec">접수하기</h3>' +
       '<form class="form" id="reqForm" novalidate>' +
-      field('신청 유형', true, '<div class="radios">' + ['현금영수증 수정', '기타 문의'].map(function (t, i) {
-        return '<label><input type="radio" name="type" value="' + t + '"' + (i === 0 ? ' checked' : '') + '>' + t + '</label>';
+      field('신청 유형', true, '<div class="radios">' + [['현금영수증 수정', '현금영수증 번호 바꾸기'], ['기타 문의', '그 밖의 문의']].map(function (t, i) {
+        return '<label><input type="radio" name="type" value="' + t[0] + '"' + (i === 0 ? ' checked' : '') + '>' + t[1] + '</label>';
       }).join('') + '</div>', 'type') +
       field('성명', true, '<input type="text" name="name" autocomplete="name" placeholder="연수 신청할 때 쓴 이름">', 'name') +
       field('휴대폰', true, '<input type="tel" name="phone" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000">', 'phone', '신청할 때 쓴 번호로 본인을 확인해요.') +
       field('수강 기수', false, '<select name="fromTerm"><option value="">선택</option>' + termOpts + '</select>', 'fromTerm') +
       '<div data-show="현금영수증 수정">' + field('현금영수증 번호', true, '<input type="text" name="receipt" inputmode="numeric" placeholder="현금영수증을 받을 휴대폰 번호">', 'receipt', '연수 마지막 날까지 접수한 번호로 기수가 끝난 다음 주에 발급돼요. 사업자 지출증빙용은 발급하지 않아요.') + '</div>' +
-      field('내용', false, '<textarea name="memo" placeholder="필요한 내용을 적어 주세요. (선택)"></textarea>', 'memo') +
+      '<div data-show="기타 문의">' + field('문의 내용', true, '<textarea name="memo" placeholder="무엇을 도와드리면 될지 적어 주세요."></textarea>', 'memo') + '</div>' +
       '</form>' + agreeBox() +
       '<div class="btns"><button class="btn navy" id="reqSubmit"><i class="xi-check"></i>신청하기</button></div></div>';
     var f = $('#reqForm');
@@ -473,15 +510,17 @@
     autoPhone(f.phone);
     $('#reqSubmit').onclick = function () {
       clearErrs(f);
-      var d = { type: f.type.value, name: f.name.value.trim(), phone: f.phone.value, fromTerm: f.fromTerm.value, receipt: f.receipt.value.trim(), memo: f.memo.value.trim() };
+      var other = f.type.value === '기타 문의';
+      var d = { type: f.type.value, name: f.name.value.trim(), phone: f.phone.value, fromTerm: f.fromTerm.value, receipt: other ? '' : f.receipt.value.trim(), memo: other ? f.memo.value.trim() : '' };
       var bad = false;
       if (!d.name) bad = setErr(f, 'name', '성명을 입력해 주세요.') || true;
       if (!normPhone(d.phone)) bad = setErr(f, 'phone', '010-0000-0000 형식으로 입력해 주세요.') || true;
       if (d.type === '현금영수증 수정' && !d.receipt) bad = setErr(f, 'receipt', '현금영수증 번호를 입력해 주세요.') || true;
+      if (other && d.memo.length < 5) bad = setErr(f, 'memo', '문의 내용을 5자 이상 적어 주세요.') || true;
       if (!$('#agree').checked) { alertBox('개인정보 수집·이용에 동의해 주세요.'); bad = true; }
       if (bad) return focusErr(f);
       submit(this, 'request', d, function (res) {
-        v.innerHTML = '<div class="narrow"><div class="result"><i class="xi-check-circle-o"></i><h4>' + esc(d.type) + ' 신청이 접수됐어요</h4>' +
+        v.innerHTML = '<div class="narrow"><div class="result"><i class="xi-check-circle-o"></i><h4>' + (other ? '문의가' : '현금영수증 번호 변경이') + ' 접수됐어요</h4>' +
           '<p>접수번호 <b style="color:var(--navy);font-size:20px">' + esc(res.no) + '</b></p>' +
           '<p class="note">처리 결과는 <a href="#/status" style="text-decoration:underline">내 현황 조회</a>에서 확인할 수 있어요. 같은 내용으로 메일을 다시 보내지 않으셔도 돼요.' +
           (res.matched ? '' : '<br><b style="color:var(--danger)">신청자 명단에서 이름·번호를 바로 찾지 못했어요. 운영팀이 직접 확인할게요.</b>') + '</p></div>' +
@@ -491,20 +530,97 @@
   }
 
   // ───────── 이수정보 입력 ─────────
+  function infoCheck(d) {
+    var e = {};
+    if (!d.term) e.term = '수강 기수를 골라 주세요.';
+    if (!d.name || d.name.length < 2) e.name = '성명을 정확히 입력해 주세요.';
+    if (!d.birth) e.birth = '생년월일 8자리를 확인해 주세요. (예: 19850315)';
+    if (!d.phone) e.phone = '010-0000-0000 형식으로 입력해 주세요.';
+    if (!d.sido) e.sido = '시도교육청을 골라 주세요.';
+    if (!/(학교|유치원|교육청|교육지원청|연구원|센터)$/.test(d.school || '')) e.school = '정식 학교명으로 입력해 주세요. (예: OO초등학교)';
+    if (!/^[A-Z][0-9]{9}$/.test(d.neis || '')) e.neis = '나이스 개인번호는 영문 1자 + 숫자 9자예요. (예: J123456789)';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email || '')) e.email = '이메일 형식을 확인해 주세요.';
+    return e;
+  }
+  function infoSend(v, btn, d) {
+    submit(btn, 'info', d, function (res) {
+      v.innerHTML = '<div class="narrow"><div class="result"><i class="xi-check-circle-o"></i><h4>' + (res.updated ? '이수정보가 수정됐어요' : '이수정보가 제출됐어요') + '</h4>' +
+        '<table class="info-table" style="text-align:left;margin:24px 0 8px">' + row('기수', d.term) + row('성명', d.name) + row('생년월일', d.birth) + row('시도교육청', d.sido) + row('학교명', d.school) + '</table>' +
+        '<p class="note">틀린 곳이 있으면 같은 이름·휴대폰으로 다시 제출하면 돼요.' +
+        (res.matched ? '' : '<br><b style="color:var(--danger)">신청자 명단에서 이름·번호를 바로 찾지 못했어요. 연수 신청할 때 쓴 휴대폰 번호인지 확인해 주세요. 입금 확인 전이라면 명단에 아직 없을 수 있어요.</b>') + '</p></div>' +
+        '<div class="btns"><a class="btn line" href="#/info">다시 입력</a><a class="btn" href="#/status">내 현황 조회</a></div></div>';
+      window.scrollTo(0, 0);
+    });
+  }
+  var INFO_HEAD = '<p class="note" style="margin:0 0 6px;word-break:keep-all;line-height:1.75"><b style="color:var(--navy);font-size:16px">이수증과 나이스 연수 이력에 그대로 들어가는 정보예요.</b><br>';
+  // 1단계: 이름·휴대폰으로 연수원 신청 때 적은 정보를 불러온다. 맞으면 확인 한 번으로 끝난다
   function renderInfo(v) {
-    var termOpts = C.terms.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
-    v.innerHTML = '<div class="narrow">' +
-      '<div class="box" style="margin-bottom:28px"><b style="color:var(--navy)">이수증과 나이스 연수 이력에 그대로 들어가는 정보예요.</b><span class="note" style="display:block;word-break:keep-all;line-height:1.75;margin-top:6px">생년월일, 나이스 개인번호, 소속 학교, 소속 교육청이 맞는지 꼭 본인이 직접 확인해 주세요.<br>정확히 적지 않아 이수 등재에 문제가 생기면 본인 책임이 될 수 있어요.<br>잘못 넣었다면 같은 이름·휴대폰으로 다시 제출하면 최신 내용으로 바뀌어요.' +
-      '<span style="display:block;margin-top:8px">마감 <b style="color:var(--danger)">' + esc(infoDue()) + '</b></span>' + '</span></div>' +
-      '<form class="form" id="infoForm" novalidate>' +
+    var me = loadMe() || {};
+    v.innerHTML = '<div class="narrow">' + INFO_HEAD + '연수 신청할 때 적은 정보를 불러와 드려요. 맞는지 확인만 하면 끝나요.<br>마감 <b style="color:var(--danger)">' + esc(infoDue()) + '</b></p>' +
+      '<form class="form" id="inForm" novalidate style="margin-top:24px">' +
+      field('성명', true, '<input type="text" name="name" autocomplete="name" placeholder="홍길동" value="' + esc(me.name || '') + '">', 'name') +
+      field('휴대폰', true, '<input type="tel" name="phone" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000" value="' + esc(me.phone || '') + '">', 'phone', '연수 신청할 때 쓴 번호를 입력해 주세요.') +
+      '</form><div class="btns"><button class="btn navy" id="inLoad"><i class="xi-search"></i>내 정보 불러오기</button></div><div id="inOut"></div></div>';
+    var f = $('#inForm');
+    autoPhone(f.phone);
+    $('#inLoad').onclick = function () {
+      clearErrs(f);
+      var d = { name: f.name.value.replace(/\s/g, ''), phone: normPhone(f.phone.value) };
+      var bad = false;
+      if (d.name.length < 2) bad = setErr(f, 'name', '성명을 입력해 주세요.') || true;
+      if (!d.phone) bad = setErr(f, 'phone', '010-0000-0000 형식으로 입력해 주세요.') || true;
+      if (bad) return focusErr(f);
+      submit(this, 'status', d, function (res) { infoConfirm(v, d, res); }, function () {
+        infoForm(v, d, '신청자 명단에서 이름·번호를 찾지 못했어요. 입금 확인 전이라면 명단에 아직 없을 수 있어요. 아래에 직접 입력해 주셔도 돼요.');
+      });
+    };
+  }
+  // 2단계: 불러온 정보를 그대로 보여 주고, 맞으면 바로 제출·틀리면 고쳐서 제출
+  function infoConfirm(v, who, res) {
+    var r = res.roster, a = res.applicant;
+    if (res.info) {
+      v.innerHTML = '<div class="narrow"><div class="result"><i class="xi-check-circle-o"></i><h4>이미 제출하셨어요</h4>' +
+        '<p class="note">' + esc(wd(res.info.at)) + ' 제출 · ' + esc(res.info.term) + ' · ' + esc(res.info.sido) + ' ' + esc(res.info.school) + '</p></div>' +
+        '<div class="btns"><button class="btn line" id="inEdit">고쳐서 다시 제출</button><a class="btn" href="#/status">내 현황 조회</a></div></div>';
+      $('#inEdit').onclick = function () { infoForm(v, { name: who.name, phone: who.phone, term: res.info.term }, ''); };
+      return;
+    }
+    if (!r) return infoForm(v, { name: who.name, phone: who.phone, term: a ? a.term : '' }, '');
+    var d = { term: r.term, name: who.name, birth: r.birth || '', phone: who.phone, sido: r.sido || '', school: r.school || '', neis: r.neis || '', email: r.email || '' };
+    var e = infoCheck(d), n = Object.keys(e).length;
+    var line = function (k, key, val) { return '<tr><th>' + esc(k) + '</th><td>' + (val ? esc(val) : '<span class="note">비어 있어요</span>') + (e[key] ? '<div style="color:var(--danger);font-weight:700;font-size:14px;margin-top:4px">' + esc(e[key]) + '</div>' : '') + '</td></tr>'; };
+    v.innerHTML = '<div class="narrow">' + INFO_HEAD + '아래는 <b>연수 신청할 때 적으신 정보</b>예요. 한 글자씩 꼭 확인해 주세요.</p>' +
+      '<table class="info-table" style="margin:20px 0 28px"><tbody>' + line('수강 기수', 'term', d.term) + line('성명', 'name', d.name) + line('생년월일', 'birth', d.birth) + line('휴대폰', 'phone', d.phone) +
+      line('시도교육청', 'sido', d.sido) + line('학교명', 'school', d.school) + line('나이스 개인번호', 'neis', d.neis) + line('이메일', 'email', d.email) + '</tbody></table>' +
+      (n ? '<p class="note" style="text-align:center"><b style="color:var(--danger)">빨간 글씨가 있는 칸은 고쳐야 제출할 수 있어요.</b></p><div class="btns"><button class="btn navy" id="inFix"><i class="xi-pen-o"></i>고쳐서 제출하기</button></div>'
+        : agreeBox() + '<div class="btns"><button class="btn line" id="inFix">틀린 곳이 있어요</button><button class="btn navy" id="inOk"><i class="xi-check"></i>모두 맞아요, 제출</button></div>') + '</div>';
+    $('#inFix').onclick = function () { infoForm(v, d, '', n ? e : null); };
+    if (!n) {
+      $('.agree', v).insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="selfok"> 본인이 직접 확인했고, 위 정보가 정확함을 확인합니다.</label>');
+      $('#inOk').onclick = function () {
+        if (!$('#agree').checked) return alertBox('개인정보 수집·이용에 동의해 주세요.');
+        if (!$('#selfok').checked) return alertBox('본인이 직접 정확하게 확인했는지 확인란에 체크해 주세요.');
+        infoSend(v, this, d);
+      };
+    }
+    window.scrollTo(0, 0);
+  }
+  // 직접 입력·고치기: pre에 든 값은 미리 채워 둔다
+  function infoForm(v, pre, msg, errs) {
+    pre = pre || {};
+    var val = function (k) { return ' value="' + esc(pre[k] || '') + '"'; };
+    var termOpts = C.terms.map(function (t) { return '<option' + (t === pre.term ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('');
+    v.innerHTML = '<div class="narrow">' + INFO_HEAD + '생년월일, 나이스 개인번호, 소속 학교, 소속 교육청이 맞는지 꼭 본인이 직접 확인해 주세요.<br>정확히 적지 않아 이수 등재에 문제가 생기면 본인 책임이 될 수 있어요.<br>잘못 넣었다면 같은 이름·휴대폰으로 다시 제출하면 최신 내용으로 바뀌어요.<br>마감 <b style="color:var(--danger)">' + esc(infoDue()) + '</b></p>' +
+      (msg ? '<p class="note" style="margin:16px 0 0"><b style="color:var(--danger)">' + esc(msg) + '</b></p>' : '') +
+      '<form class="form" id="infoForm" novalidate style="margin-top:24px">' +
       field('수강 기수', true, '<select name="term"><option value="">선택</option>' + termOpts + '</select>', 'term') +
-      field('성명', true, '<input type="text" name="name" autocomplete="name" placeholder="홍길동">', 'name', '띄어쓰기 없이 실명으로 입력해 주세요.') +
-      field('생년월일', true, '<input type="text" name="birth" inputmode="numeric" maxlength="10" placeholder="19850315">', 'birth', '숫자 8자리로 입력하면 자동으로 정리돼요.') +
-      field('휴대폰', true, '<input type="tel" name="phone" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000">', 'phone') +
-      field('시도교육청', true, '<select name="sido"><option value="">선택</option>' + SIDO.map(function (s) { return '<option>' + s + '</option>'; }).join('') + '</select>', 'sido', '근무하는 학교가 속한 교육청을 골라 주세요.') +
-      field('학교명', true, '<input type="text" name="school" placeholder="OO초등학교">', 'school', '"OO초", "OO중"처럼 줄이지 말고 정식 명칭으로 적어 주세요. 파견 중이라면 원래 소속 학교를 적어 주세요.') +
-      field('나이스 개인번호', true, '<input type="text" name="neis" autocapitalize="characters" placeholder="J123456789" maxlength="10">', 'neis', '영문 1자 + 숫자 9자. 나이스 > 나의 메뉴 > 인사기록에서 확인할 수 있어요.') +
-      field('이메일', true, '<input type="email" name="email" autocomplete="email" placeholder="name@example.com">', 'email', '환불·이수 안내를 이메일로 보내 드려요.') +
+      field('성명', true, '<input type="text" name="name" autocomplete="name" placeholder="홍길동"' + val('name') + '>', 'name', '띄어쓰기 없이 실명으로 입력해 주세요.') +
+      field('생년월일', true, '<input type="text" name="birth" inputmode="numeric" maxlength="10" placeholder="19850315"' + val('birth') + '>', 'birth', '숫자 8자리로 입력하면 자동으로 정리돼요.') +
+      field('휴대폰', true, '<input type="tel" name="phone" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000"' + val('phone') + '>', 'phone') +
+      field('시도교육청', true, '<select name="sido"><option value="">선택</option>' + SIDO.map(function (s) { return '<option' + (s === pre.sido ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>', 'sido', '근무하는 학교가 속한 교육청을 골라 주세요.') +
+      field('학교명', true, '<input type="text" name="school" placeholder="OO초등학교"' + val('school') + '>', 'school', '"OO초", "OO중"처럼 줄이지 말고 정식 명칭으로 적어 주세요. 파견 중이라면 원래 소속 학교를 적어 주세요.') +
+      field('나이스 개인번호', true, '<input type="text" name="neis" autocapitalize="characters" placeholder="J123456789" maxlength="10"' + val('neis') + '>', 'neis', '영문 1자 + 숫자 9자. 나이스 > 나의 메뉴 > 인사기록에서 확인할 수 있어요.') +
+      field('이메일', true, '<input type="email" name="email" autocomplete="email" placeholder="name@example.com"' + val('email') + '>', 'email', '환불·이수 안내를 이메일로 보내 드려요.') +
       '</form>' + agreeBox() +
       '<div class="btns"><button class="btn navy" id="infoSubmit"><i class="xi-check"></i>이수정보 제출</button></div></div>';
     var f = $('#infoForm');
@@ -515,36 +631,31 @@
       if (b) { f.birth.value = b; showOk(f, 'birth', b.slice(0, 4) + '년 ' + (+b.slice(5, 7)) + '월 ' + (+b.slice(8)) + '일 맞나요?'); }
     });
     f.school.addEventListener('blur', function () {
-      var s = f.school.value.trim().replace(/초$/, '초등학교').replace(/중$/, '중학교').replace(/고$/, '고등학교');
-      f.school.value = s;
+      f.school.value = f.school.value.trim().replace(/초$/, '초등학교').replace(/중$/, '중학교').replace(/고$/, '고등학교');
     });
+    var mark = function (e) { Object.keys(e).forEach(function (k) { setErr(f, k, e[k]); }); };
+    if (errs) mark(errs);
     $('#infoSubmit').onclick = function () {
       clearErrs(f);
       var d = { term: f.term.value, name: f.name.value.replace(/\s/g, ''), birth: normBirth(f.birth.value), phone: normPhone(f.phone.value), sido: f.sido.value, school: f.school.value.trim(), neis: f.neis.value.replace(/\s/g, '').toUpperCase(), email: f.email.value.trim() };
-      var bad = false;
-      if (!d.term) bad = setErr(f, 'term', '수강 기수를 골라 주세요.') || true;
-      if (d.name.length < 2) bad = setErr(f, 'name', '성명을 정확히 입력해 주세요.') || true;
-      if (!d.birth) bad = setErr(f, 'birth', '생년월일 8자리를 확인해 주세요. (예: 19850315)') || true;
-      if (!d.phone) bad = setErr(f, 'phone', '010-0000-0000 형식으로 입력해 주세요.') || true;
-      if (!d.sido) bad = setErr(f, 'sido', '시도교육청을 골라 주세요.') || true;
-      if (!/(학교|유치원|교육청|교육지원청|연구원|센터)$/.test(d.school)) bad = setErr(f, 'school', '정식 학교명으로 입력해 주세요. (예: OO초등학교)') || true;
-      if (!/^[A-Z][0-9]{9}$/.test(d.neis)) bad = setErr(f, 'neis', '나이스 개인번호는 영문 1자 + 숫자 9자예요. (예: J123456789)') || true;
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) bad = setErr(f, 'email', '이메일 형식을 확인해 주세요.') || true;
+      var e = infoCheck(d), bad = Object.keys(e).length > 0;
+      mark(e);
       if (!$('#agree').checked) { alertBox('개인정보 수집·이용에 동의해 주세요.'); bad = true; }
       else if (!$('#selfok').checked) { alertBox('본인이 직접 정확하게 적었는지 확인란에 체크해 주세요.'); bad = true; }
       if (bad) return focusErr(f);
-      submit(this, 'info', d, function (res) {
-        v.innerHTML = '<div class="narrow"><div class="result"><i class="xi-check-circle-o"></i><h4>' + (res.updated ? '이수정보가 수정됐어요' : '이수정보가 제출됐어요') + '</h4>' +
-          '<table class="info-table" style="text-align:left;margin:24px 0 8px">' + row('기수', d.term) + row('성명', d.name) + row('생년월일', d.birth) + row('시도교육청', d.sido) + row('학교명', d.school) + '</table>' +
-          '<p class="note">틀린 곳이 있으면 같은 이름·휴대폰으로 다시 제출하면 돼요.' +
-          (res.matched ? '' : '<br><b style="color:var(--danger)">신청자 명단에서 이름·번호를 바로 찾지 못했어요. 연수 신청할 때 쓴 휴대폰 번호인지 확인해 주세요. 입금 확인 전이라면 명단에 아직 없을 수 있어요.</b>') + '</p></div>' +
-          '<div class="btns"><a class="btn line" href="#/info">다시 입력</a><a class="btn" href="#/status">내 현황 조회</a></div></div>';
-      });
+      infoSend(v, this, d);
     };
+    window.scrollTo(0, 0);
   }
 
   // ───────── 출석체크: 출석 → 강의실 입장 → 퇴실 ─────────
   var ME_KEY = 'snu27_me';
+  // Zoom 입장 링크에 이름(기수_성명_뒷4자리)을 실어 보낸다. Zoom에 로그인한 분이나 일부 휴대폰 앱에서는 적용되지 않을 수 있다
+  var WHO = null;
+  function zoomUrl(u, term) {
+    if (!u || !WHO || !term || /[?&]uname=/.test(u)) return u;
+    return u + (u.indexOf('?') < 0 ? '?' : '&') + 'uname=' + encodeURIComponent(term + '_' + WHO.name + '_' + WHO.phone.slice(-4));
+  }
   function loadMe() { try { return JSON.parse(localStorage.getItem(ME_KEY) || 'null'); } catch (e) { return null; } }
   function saveMe(me) { try { if (me) localStorage.setItem(ME_KEY, JSON.stringify(me)); else localStorage.removeItem(ME_KEY); } catch (e) {} }
   function renderAttend(v) {
@@ -575,6 +686,7 @@
       if (!d.phone) bad = setErr(f, 'phone', '010-0000-0000 형식으로 입력해 주세요.') || true;
       if (bad) return focusErr(f);
       saveMe($('#atRemember').checked ? { name: d.name, phone: d.phone } : null);
+      WHO = { name: d.name, phone: d.phone };
       submit(btn, 'attend', d, function (res) { attendDone($('#atOut2'), res); }, function (msg) {
         $('#atOut2').innerHTML = '<div class="result fail" style="margin-top:28px"><i class="xi-error-o"></i><h4>' + (kind === 'in' ? '출석체크가 안 됐어요' : '퇴실체크가 안 됐어요') + '</h4><p class="note" style="white-space:pre-line">' + esc(msg) + '</p></div>';
       });
@@ -588,7 +700,7 @@
       $('#st1').className = 'done'; $('#st2').className = 'on';
       out.innerHTML = '<div class="result" style="margin-top:28px"><i class="xi-check-circle-o"></i><h4>' + esc(r.time) + ' 출석 완료' + test + '</h4>' +
         '<p class="note">' + esc(r.term) + ' · ' + esc(wd(r.date)) + ' (' + esc(r.start) + '~' + esc(r.end) + ')' + (r.late > 0 ? '<br>시작 시각보다 ' + r.late + '분 늦게 출석했어요.' : '') + '</p>' +
-        (r.zoom ? '<a class="btn navy big" id="zoomGo" href="' + esc(r.zoom) + '" target="_blank" rel="noopener" style="margin-top:12px"><i class="xi-video-camera"></i>강의실(Zoom) 입장</a>' : '<p class="note"><b>강의실 링크가 아직 등록되지 않았어요.</b> 오픈채팅 공지를 확인해 주세요.</p>') +
+        (r.zoom ? '<a class="btn navy big" id="zoomGo" href="' + esc(zoomUrl(r.zoom, r.term)) + '" target="_blank" rel="noopener" style="margin-top:12px"><i class="xi-video-camera"></i>강의실(Zoom) 입장</a>' : '<p class="note"><b>강의실 링크가 아직 등록되지 않았어요.</b> 오픈채팅 공지를 확인해 주세요.</p>') +
         '<p class="note" style="margin-top:16px">오늘 출석은 이걸로 끝이에요. 강의실에서 만나요 : )</p></div>';
       var z = $('#zoomGo'); if (z) z.onclick = function () { $('#st2').className = 'done'; $('#st3').className = 'on'; };
     } else {
@@ -736,6 +848,7 @@
       if (!d.name) bad = setErr(f, 'name', '성명을 입력해 주세요.') || true;
       if (!d.phone) bad = setErr(f, 'phone', '010-0000-0000 형식으로 입력해 주세요.') || true;
       if (bad) return focusErr(f);
+      WHO = { name: d.name, phone: d.phone };
       submit(this, 'status', d, function (res) { showStatus($('#stOut'), res); }, function (msg) {
         $('#stOut').innerHTML = '<div class="result fail" style="margin-top:32px"><i class="xi-error-o"></i><h4>조회 결과가 없어요</h4><p class="note">' + esc(msg) + '</p></div>';
       });
@@ -759,7 +872,7 @@
       '<div class="status-row"><div>게시판 글</div><div>' + ((r.posts || []).length ? r.posts.map(function (q) {
         return '<div style="padding:6px 0">' + stateBadge2(q.state) + ' ' + esc(q.board === '환불요청' ? '환불 요청' : q.title) + ' <span class="note">(' + esc(q.no) + ', ' + esc(wd(q.at)) + ')</span></div>';
       }).join('') : '<span class="note">남긴 글이 없어요.</span>') + '</div></div>' +
-      (a && a.state !== '취소' ? '<div class="status-row"><div>Zoom 강의실</div><div>' + (open ? (L.zoom ? '<a class="btn navy" style="height:40px;padding:0 18px" href="' + esc(L.zoom) + '" target="_blank" rel="noopener"><i class="xi-video-camera"></i>Zoom 입장</a> <span class="note">출석은 <a href="#/attend" style="text-decoration:underline">출석체크</a>를 먼저 눌러 주세요.</span>' : '<span class="note">Zoom 링크는 연수 전날 여기에 올라와요.</span>') : lock) + '</div></div>' +
+      (a && a.state !== '취소' ? '<div class="status-row"><div>Zoom 강의실</div><div>' + (open ? (L.zoom ? '<a class="btn navy" style="height:40px;padding:0 18px" href="' + esc(zoomUrl(L.zoom, a.term)) + '" target="_blank" rel="noopener"><i class="xi-video-camera"></i>Zoom 입장</a> <span class="note">출석은 <a href="#/attend" style="text-decoration:underline">출석체크</a>를 먼저 눌러 주세요.</span>' : '<span class="note">Zoom 링크는 연수 전날 여기에 올라와요.</span>') : lock) + '</div></div>' +
         '<div class="status-row"><div>오픈채팅방</div><div>' + (open ? (L.kakao ? '<a class="btn line" style="height:40px;padding:0 18px" href="' + esc(L.kakao) + '" target="_blank" rel="noopener"><i class="xi-kakaotalk"></i>' + esc(a.term) + ' 오픈채팅 들어가기</a>' : '<span class="note">오픈채팅방 주소는 준비되는 대로 여기에 올라와요.</span>') : lock) + '</div></div>' +
         '<div class="status-row"><div>연수자료 · 출석</div><div>' + (open ? '<a class="btn line" style="height:40px;padding:0 18px" href="#/materials">연수자료 보기</a> <a class="btn line" style="height:40px;padding:0 18px" href="#/attend">출석체크</a>' : lock) + '</div></div>' : '') +
       '<div class="status-row"><div>연수비 납입증명서</div><div>' + (r.certificate ? '<button class="btn line" style="height:40px;padding:0 18px" id="certBtn"><i class="xi-print"></i>증명서 보기 · PDF 저장</button>' : '<span class="note"><i class="xi-lock-o"></i> 입금 확인 후 발급할 수 있어요.</span>') + '</div></div>' +
@@ -858,6 +971,7 @@
   }
   function showCert(out, c, enroll) {
     var sheet = enroll ? enrollSheet : certSheet, fname = enroll ? '수강신청확인서_' : '연수비납입증명서_';
+    if (!DEMO) api('log', { e: enroll ? 'enroll' : 'cert' }).catch(function () {});
     certFonts();
     out.innerHTML = '<div class="cert-view"><div class="cert-fit">' + sheet(c) + '</div></div>' +
       '<div class="btns cert-btns"><button class="btn" id="certPdf"><i class="xi-download"></i>PDF 저장</button><button class="btn line" onclick="window.print()"><i class="xi-print"></i>인쇄</button></div>';

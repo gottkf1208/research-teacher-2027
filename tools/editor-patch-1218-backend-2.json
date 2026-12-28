@@ -1,0 +1,10 @@
+[
+ [
+  "      var rows = (cfCall_(c, '/pullinfo', { done: done }).rows) || [];\n",
+  "      var res = cfCall_(c, '/pullinfo', { done: done }), rows = res.rows || [];\n      if (res.stale) p.setProperty('CF_DIRTY', '1');   // 누군가 글·요청을 냈다: 내 현황 묶음을 바로 다시 보낸다\n"
+ ],
+ [
+  "  try { if (cfInfoPull_()) dirty = true; } catch (e) {}\n",
+  "  try { cfInfoPull_(); } catch (e) {}\n  dirty = dirty || p.getProperty('CF_DIRTY') === '1';\n"
+ ]
+]
