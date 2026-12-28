@@ -1,0 +1,12 @@
+{
+ "Admin.html": [
+  [
+   "function renderKakao(p) {",
+   "function renderKakao() {\n  // 2026-12-19: 자동응답 챗봇을 껐다. 채널에 온 말은 모두 채널 1:1 채팅으로 들어오고 답도 거기서 직접 한다\n  CNT.kakao = 0; drawNav();\n  $('#main').innerHTML = '<h2>카카오 채널</h2><p class=\"sub\">자동응답 챗봇은 2026.12.19.(토)에 껐어요. 선생님들이 채널에 남긴 말은 모두 채널 1:1 채팅으로 들어오고, 답도 거기서 직접 해요.</p>' +\n    '<div class=\"toolbar\"><a class=\"btn\" href=\"https://business.kakao.com/space/10814914/channel/_fxgxaeX/chats\" target=\"_blank\" rel=\"noopener\">채널 채팅 열기</a></div>';\n}\nfunction renderKakaoOld(p) {"
+  ],
+  [
+   "CNT.kakao = b.kakao || 0;",
+   "CNT.kakao = 0;"
+  ]
+ ]
+}
