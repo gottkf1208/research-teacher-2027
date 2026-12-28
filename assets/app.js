@@ -496,7 +496,7 @@
       field('성명', true, '<input type="text" name="name" autocomplete="name" placeholder="연수 신청할 때 쓴 이름">', 'name') +
       field('휴대폰', true, '<input type="tel" name="phone" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000">', 'phone', '신청할 때 쓴 번호로 본인을 확인해요.') +
       field('수강 기수', false, '<select name="fromTerm"><option value="">선택</option>' + termOpts + '</select>', 'fromTerm') +
-      '<div data-show="현금영수증 수정">' + field('현금영수증 번호', true, '<input type="text" name="receipt" inputmode="numeric" placeholder="현금영수증을 받을 휴대폰 번호">', 'receipt', '연수 마지막 날까지 접수한 번호로 기수가 끝난 다음 주에 발급돼요. 사업자 지출증빙용은 발급하지 않아요.') + '</div>' +
+      '<div data-show="현금영수증 수정">' + field('현금영수증 번호', true, '<input type="text" name="receipt" inputmode="numeric" placeholder="현금영수증을 받을 휴대폰 번호">', 'receipt', '연수 마지막 날까지 접수한 번호로 발급돼요. 1기·2기 모두 2027년 2월 둘째 주에 한꺼번에 발급해요. 사업자 지출증빙용은 발급하지 않아요.') + '</div>' +
       '<div data-show="기타 문의">' + field('문의 내용', true, '<textarea name="memo" placeholder="무엇을 도와드리면 될지 적어 주세요."></textarea>', 'memo') + '</div>' +
       '</form>' + agreeBox() +
       '<div class="btns"><button class="btn navy" id="reqSubmit"><i class="xi-check"></i>신청하기</button></div></div>';
