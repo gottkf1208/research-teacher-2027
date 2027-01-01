@@ -1,0 +1,16 @@
+{
+ "admin": [
+  [
+   "['mail', '연수원 메일 전송기']] }] }\n  ];",
+   "['mail', '연수원 메일 전송기']] }] }\n  ].concat(has('kien_bank') ? [{ g: '4. 보관 자료', note: '연수원에 내는 서류는 아니고, 필요할 때 꺼내 쓰려고 보관해 둔 파일이에요. 운영자 페이지에서만 보여요.', items: [{ key: 'kien_bank', t: '키인컨설팅 통장사본 (신한은행)', tag: '보관', d: '연수비 입금 계좌의 통장사본이에요. 올려 둔 파일이 그대로 내려받아져요.', raw: 'kien_bank', keep: true }] }] : []);"
+  ],
+  [
+   "'필요할 때만': 'b-gray' };",
+   "'필요할 때만': 'b-gray', '보관': 'b-gray' };"
+  ],
+  [
+   "'</div><div class=\"snu-act\">' + act + '<label class=\"snu-sub\">제출일 <input type=\"date\" data-mark=\"' + it.key + '\" value=\"' + esc(mark) + '\"></label></div></div>';",
+   "'</div><div class=\"snu-act\">' + act + (it.keep ? '' : '<label class=\"snu-sub\">제출일 <input type=\"date\" data-mark=\"' + it.key + '\" value=\"' + esc(mark) + '\"></label>') + '</div></div>';"
+  ]
+ ]
+}

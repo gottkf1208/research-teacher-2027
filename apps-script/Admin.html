@@ -2415,13 +2415,13 @@ function snuItems() {
       { key: 'photo', t: '연수 사진 활용 동의서', tag: '회신', d: '결과보고서에 실린 사진 3~4장을 연수원 홈페이지 아카이브에 싣는 데 동의하는 서류예요. 작성해서 연수원에 회신해요.', hwp: ['photo'], raw: has('photo_pdf') ? 'photo_pdf' : '' },
       { key: 'targets', t: '연수대상자명단', tag: '필요할 때만', d: '연수원이 소속교에 대상자 안내 공문을 보내야 할 때만 내는 엑셀이에요. 우리 연수는 소속교 수강 협조 공문을 발급하지 않기로 했으니, 연수원이 따로 요청할 때만 받아서 보내세요.', xl: 'targets' },
       { key: 'appoint', t: '강사 위촉 공문', tag: '필요할 때만', d: '연수원 명의의 위촉 공문이 필요하면 연수원에 따로 요청해요. 강사 자료에서 표를 복사해 메일에 붙이면 돼요.', go: [['tdoc', '강사 자료'], ['mail', '연수원 메일 전송기']] }] }
-  ];
+  ].concat(has('kien_bank') ? [{ g: '4. 보관 자료', note: '연수원에 내는 서류는 아니고, 필요할 때 꺼내 쓰려고 보관해 둔 파일이에요. 운영자 페이지에서만 보여요.', items: [{ key: 'kien_bank', t: '키인컨설팅 통장사본 (신한은행)', tag: '보관', d: '연수비 입금 계좌의 통장사본이에요. 올려 둔 파일이 그대로 내려받아져요.', raw: 'kien_bank', keep: true }] }] : []);
 }
 function renderSnu() {
   if (HXE) return hxDraw();
   run('snuBoot').then(function (b) {
     SNU = b;
-    var tagCls = { '필수': 'b-red', '선택': 'b-gray', '회신': 'b-navy', '공문': 'b-navy', '필요할 때만': 'b-gray' };
+    var tagCls = { '필수': 'b-red', '선택': 'b-gray', '회신': 'b-navy', '공문': 'b-navy', '필요할 때만': 'b-gray', '보관': 'b-gray' };
     var html = '<h2>연수원 제출 서류</h2><p class="sub">서울대 교육연수원이 요구하는 서류를 여기서 만들어 내려받아요. 한글 문서는 연수원 원본 양식에서 글자만 바뀌고, 엑셀은 구글 시트 내용이 연수원 원본 양식 파일에 그대로 들어가요.</p>';
     snuItems().forEach(function (G) {
       html += '<h3 class="h3">' + esc(G.g) + '</h3>' + (G.note ? '<p class="muted" style="margin:-4px 0 10px">' + esc(G.note) + '</p>' : '') + '<div class="snu-list">';
@@ -2437,7 +2437,7 @@ function renderSnu() {
           (it.xl === 'roster' ? '<div class="snu-meta"><label>확인기간 <input type="text" data-conf value="' + esc(b.confirm[it.term] || dotPeriod(b.periods[it.term])) + '"></label><label>담당자 <input type="text" data-mgr value="' + esc(b.manager) + '" placeholder="이름"></label></div>' : '') +
           '<div class="snu-out" data-out></div>' +
           mine.map(function (d) { return '<div class="snu-doc"><button class="lk" data-open="' + esc(d.id) + '">' + esc(d.title) + '</button><span class="muted">' + esc(d.at) + ' 저장</span></div>'; }).join('') +
-          '</div><div class="snu-act">' + act + '<label class="snu-sub">제출일 <input type="date" data-mark="' + it.key + '" value="' + esc(mark) + '"></label></div></div>';
+          '</div><div class="snu-act">' + act + (it.keep ? '' : '<label class="snu-sub">제출일 <input type="date" data-mark="' + it.key + '" value="' + esc(mark) + '"></label>') + '</div></div>';
       });
       html += '</div>';
     });
