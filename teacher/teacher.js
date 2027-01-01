@@ -435,7 +435,7 @@
     if (NOPEN === null && list.length) NOPEN = list[0].id;
     $('#view').innerHTML = '<section class="sec"><h2><i>!</i>강사 공지</h2><p class="lead">강의 준비와 당일 진행에 필요한 안내예요. 새 안내가 생기면 여기에 올릴게요.</p>' +
       (list.length ? '<div class="nlist">' + list.map(function (n) {
-        return '<article class="nitem' + (n.id === NOPEN ? ' open' : '') + '"><button type="button" data-id="' + n.id + '">' + (n.pin ? '<span class="chip pk">꼭 확인</span>' : '') + (n.cat ? '<span class="chip">' + esc(n.cat) + '</span>' : '') + '<b>' + esc(n.title) + '</b><time>' + esc(String(n.date).slice(5).replace('-', '.')) + '</time></button><div class="nbody">' + esc(n.body) + '</div></article>';
+        return '<article class="nitem' + (n.id === NOPEN ? ' open' : '') + '"><button type="button" data-id="' + n.id + '">' + (n.pin ? '<span class="chip pk">꼭 확인</span>' : '') + (n.cat ? '<span class="chip">' + esc(n.cat) + '</span>' : '') + '<b>' + esc(n.title) + '</b><time>' + esc(String(n.date).slice(5).replace('-', '.')) + '</time></button><div class="nbody">' + esc(n.body).replace(/https:\/\/[^\s<]+/g, function (u) { return '<a href="' + u + '" target="_blank" rel="noopener" style="text-decoration:underline">' + u + '</a>'; }) + '</div></article>';
       }).join('') + '</div>' : '<p class="empty">아직 공지가 없어요.</p>') + '</section>';
     $$('.nitem > button').forEach(function (b) { b.onclick = function () { NOPEN = NOPEN === +b.dataset.id ? 0 : +b.dataset.id; drawNotice(); }; });
   }
